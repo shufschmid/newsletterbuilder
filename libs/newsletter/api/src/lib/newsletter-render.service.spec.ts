@@ -132,6 +132,132 @@ describe('NewsletterRenderService', () => {
     expect(prisma.image.findMany).not.toHaveBeenCalled();
   });
 
+  describe('the «Basler*in des Tages» card', () => {
+    const richText = (value: string) => ({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: value }] },
+      ],
+    });
+    const portraitArticle = {
+      id: 'lakis',
+      slug: 'lakis-sgouridis',
+      ArticleRevisionPublished: {
+        articleRevision: {
+          title: 'Lakis Sgouridis',
+          preTitle: 'Basler*in des Tages ist Lakis Sgouridis, weil...',
+          lead: null,
+          image: null,
+          blocks: [
+            { type: 'title', title: 'Lakis Sgouridis' },
+            { type: 'image', imageID: 'hidden-photo', disabled: true },
+            { type: 'image', imageID: 'block-photo' },
+            { type: 'richText', richText: richText('er die Passage belebt.') },
+            {
+              type: 'richText',
+              disabled: true,
+              richText: richText('Ausgeblendet.'),
+            },
+            {
+              type: 'richText',
+              timing: { from: '2099-01-01T00:00:00.000Z' },
+              richText: richText('Erst später.'),
+            },
+          ],
+        },
+      },
+    };
+    const card: NewsletterDocument = {
+      preheader: '',
+      blocks: [{ type: 'portrait', articleId: 'lakis' }],
+    };
+
+    beforeEach(() => {
+      prisma.article.findMany.mockResolvedValue([portraitArticle]);
+      prisma.image.findMany.mockResolvedValue([image('block-photo', 'webp')]);
+    });
+
+    it('takes text and photo from the blocks a reader sees', async () => {
+      const { document: resolved } = await service.resolve(card);
+
+      expect(resolved.blocks[0]).toMatchObject({
+        teaser: {
+          kicker: 'Basler*in des Tages ist Lakis Sgouridis, weil...',
+          imageUrl:
+            'https://media.example.com/block-photo?width=1500&format=jpeg',
+          body: [{ runs: [{ text: 'er die Passage belebt.' }] }],
+        },
+      });
+      expect(prisma.image.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['block-photo'] } },
+      });
+    });
+
+    it('moves on to the next image block when an image was deleted', async () => {
+      const revision = portraitArticle.ArticleRevisionPublished.articleRevision;
+
+      prisma.article.findMany.mockResolvedValue([
+        {
+          ...portraitArticle,
+          ArticleRevisionPublished: {
+            articleRevision: {
+              ...revision,
+              blocks: [
+                { type: 'image', imageID: 'deleted-photo' },
+                ...revision.blocks,
+              ],
+            },
+          },
+        },
+      ]);
+
+      const { document: resolved } = await service.resolve(card);
+
+      expect(prisma.image.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['deleted-photo', 'block-photo'] } },
+      });
+      expect(resolved.blocks[0]).toMatchObject({
+        teaser: {
+          imageUrl:
+            'https://media.example.com/block-photo?width=1500&format=jpeg',
+        },
+      });
+    });
+
+    it('does not look up the image block when the article has an image', async () => {
+      prisma.article.findMany.mockResolvedValue([
+        {
+          ...portraitArticle,
+          ArticleRevisionPublished: {
+            articleRevision: {
+              ...portraitArticle.ArticleRevisionPublished.articleRevision,
+              image: image('teaser-photo', 'jpeg'),
+            },
+          },
+        },
+      ]);
+
+      const { document: resolved } = await service.resolve(card);
+
+      expect(resolved.blocks[0]).toMatchObject({
+        teaser: {
+          imageUrl:
+            'https://media.example.com/teaser-photo?width=1500&format=jpeg',
+        },
+      });
+      expect(prisma.image.findMany).not.toHaveBeenCalled();
+    });
+
+    it('leaves the blocks of a plain teaser alone', async () => {
+      await service.resolve({
+        preheader: '',
+        blocks: [{ type: 'teaser', variant: 'big', articleId: 'lakis' }],
+      });
+
+      expect(prisma.image.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('renders the resolved issue', async () => {
     const { html, missing } = await service.render(document);
 

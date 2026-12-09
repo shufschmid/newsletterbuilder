@@ -10,12 +10,15 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import {
+  adShown,
   describeRequiredTag,
+  isMailchimpImage,
   missingRequiredFooterTags,
   NewsletterDocument,
   newIssueDocument,
   newsletterReport,
 } from '@wepublish/newsletter/email';
+import { NewsletterAdsService } from './newsletter-ads.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
 import { NewsletterRenderService } from './newsletter-render.service';
 import { DocumentError, parseDocument } from './parse';
@@ -57,7 +60,8 @@ export class NewsletterCampaignService {
   constructor(
     private prisma: PrismaClient,
     private renderer: NewsletterRenderService,
-    private mailchimp: NewsletterMailchimpService
+    private mailchimp: NewsletterMailchimpService,
+    private ads: NewsletterAdsService
   ) {}
 
   async list(includeArchived = false) {
@@ -97,9 +101,10 @@ export class NewsletterCampaignService {
 
   /**
    * A new issue starts from `newIssueDocument` — its title, a placeholder text
-   * and the pinned closing block; an editor who wants last week's masthead and
-   * rubrics duplicates last week's issue. The document goes through
-   * `parseDocument` like any other input.
+   * and the pinned closing block — with the day's ads put in (`place`); an
+   * editor who wants last week's masthead and rubrics duplicates last week's
+   * issue. A document handed in by the caller is taken as it is. Either way it
+   * goes through `parseDocument` like any other input.
    */
   async create(title: string, document?: unknown) {
     const trimmed = title.trim();
@@ -108,25 +113,33 @@ export class NewsletterCampaignService {
       throw new DocumentError('Bitte einen Titel für die Ausgabe angeben.');
     }
 
+    return this.insert(
+      trimmed,
+      document ?? (await this.ads.place(newIssueDocument(trimmed)))
+    );
+  }
+
+  private async insert(title: string, document: unknown) {
     const row = await this.prisma.newsletterCampaign.create({
-      data: {
-        title: trimmed,
-        document: asJson(parseDocument(document ?? newIssueDocument(trimmed))),
-      },
+      data: { title, document: asJson(parseDocument(document)) },
     });
 
     return toCampaign(row);
   }
 
   /**
-   * A copy of the issue's document under a new title. The Mailchimp draft stays
-   * with the original: sharing it would let the copy overwrite a draft that may
-   * already be scheduled.
+   * A copy of the issue's document under a new title, with the ads of the
+   * day it is now being made for in place of the original's. The Mailchimp
+   * draft stays with the original: sharing it would let the copy overwrite a
+   * draft that may already be scheduled.
    */
   async duplicate(id: string) {
     const original = await this.row(id);
 
-    return this.create(`${original.title} (Kopie)`, original.document);
+    return this.insert(
+      `${original.title} (Kopie)`,
+      await this.ads.place(parseDocument(original.document))
+    );
   }
 
   async update(id: string, title: string | undefined, document: unknown) {
@@ -211,6 +224,22 @@ export class NewsletterCampaignService {
     if (missing.length) {
       throw new PublishError(
         `${missing.length} Artikel konnten nicht geladen werden. Bitte im Editor prüfen.`
+      );
+    }
+
+    // Ad pictures go out from Mailchimp's file manager only: one typed in by
+    // hand and never copied would load from the advertiser's server.
+    const hotlinked = document.blocks.filter(
+      block =>
+        block.type === 'ad' &&
+        adShown(block) &&
+        block.imageUrl &&
+        !isMailchimpImage(block.imageUrl)
+    ).length;
+
+    if (hotlinked) {
+      throw new PublishError(
+        `${hotlinked} Anzeigenbild(er) liegen nicht bei Mailchimp. Bitte im Anzeigenblock «Bild zu Mailchimp übernehmen».`
       );
     }
 

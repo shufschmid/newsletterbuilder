@@ -28,6 +28,7 @@ fragment NewsletterArticle on Article {
     lead
     image {
       id
+      source
       url: transformURL(input: { width: 500 })
     }
   }
@@ -92,6 +93,138 @@ query NewsletterArticles($filter: ArticleFilter, $take: Int, $skip: Int) {
   }
 }
 
+fragment NewsletterRubricRevision on ArticleRevision {
+  publishedAt
+  preTitle
+  title
+  lead
+  image {
+    ...FullImage
+    cardUrl: transformURL(input: { width: 1500 })
+  }
+  blocks(onlyDisplayed: false) {
+    __typename
+    ... on TitleBlock {
+      preTitle
+      title
+      disabled
+    }
+    ... on RichTextBlock {
+      richText
+      disabled
+    }
+    ... on ImageBlock {
+      caption
+      disabled
+      image {
+        ...FullImage
+        cardUrl: transformURL(input: { width: 1500 })
+      }
+    }
+  }
+}
+
+# The articles the newsletter writes itself — «Basler*in des Tages», «Das
+# Nützliche zum Schluss», the Kurz-News — with the text and photo of their
+# blocks. The latest revision, because these are usually still pending when
+# the issue is put together.
+query NewsletterRubricArticles($filter: ArticleFilter!, $take: Int) {
+  articles(filter: $filter, take: $take, sort: PublishedAt, order: Ascending) {
+    nodes {
+      id
+      url
+      slug
+      publishedAt
+      tags {
+        tag
+      }
+      pending {
+        publishedAt
+      }
+      published {
+        publishedAt
+      }
+      latest {
+        ...NewsletterRubricRevision
+      }
+    }
+  }
+}
+
+fragment NewsletterDailyRevision on ArticleRevision {
+  publishedAt
+  preTitle
+  title
+  lead
+  image {
+    id
+    source
+    url: transformURL(input: { width: 500 })
+  }
+}
+
+# «Bajour-Artikel des Tages»: published and scheduled articles, with the
+# revision the issue shows — the pending one first, as the server reads it.
+query NewsletterDailyArticles($filter: ArticleFilter!, $take: Int) {
+  articles(filter: $filter, take: $take, sort: PublishedAt, order: Ascending) {
+    nodes {
+      id
+      url
+      publishedAt
+      tags {
+        tag
+      }
+      pending {
+        ...NewsletterDailyRevision
+      }
+      published {
+        ...NewsletterDailyRevision
+      }
+    }
+  }
+}
+
+# Today's «Frage des Tages»: the article and the poll in its blocks.
+query NewsletterQuestionArticles($filter: ArticleFilter!) {
+  articles(filter: $filter, take: 5, sort: PublishedAt, order: Descending) {
+    nodes {
+      id
+      url
+      publishedAt
+      latest {
+        title
+        preTitle
+        image {
+          ...FullImage
+        }
+        blocks(onlyDisplayed: false) {
+          __typename
+          ... on PollBlock {
+            poll {
+              id
+              question
+              infoText
+              answers {
+                id
+                answer
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+query NewsletterTags($names: [String!]!) {
+  tags(filter: { tags: $names, type: Article }, take: 50) {
+    nodes {
+      id
+      tag
+    }
+  }
+}
+
 mutation CreateNewsletterCampaign($title: String!, $document: JSONObject) {
   createNewsletterCampaign(title: $title, document: $document) {
     ...NewsletterCampaignSummary
@@ -138,5 +271,61 @@ mutation PublishNewsletterCampaign($id: String!) {
     report {
       ...NewsletterReport
     }
+  }
+}
+
+# MeteoSwiss' forecast for Basel on the issue's day, for the weather logo.
+query NewsletterWeather($day: String!) {
+  newsletterWeather(day: $day) {
+    day
+    symbol
+    min
+    max
+    precipitation
+    run
+  }
+}
+
+query NewsletterAdsConfigured {
+  newsletterAdsConfigured
+}
+
+fragment NewsletterAd on NewsletterAd {
+  bookingId
+  version
+  day
+  label
+  sponsor
+  background
+  imageUrl
+  imageWidth
+  imageHeight
+  alt
+  credit
+  href
+  title
+  text
+  link {
+    label
+    href
+  }
+  notice
+}
+
+mutation LoadNewsletterAds($day: String!) {
+  loadNewsletterAds(day: $day) {
+    day
+    ads {
+      ...NewsletterAd
+    }
+    errors
+  }
+}
+
+mutation ImportNewsletterAdImage($url: String!) {
+  importNewsletterAdImage(url: $url) {
+    url
+    width
+    height
   }
 }

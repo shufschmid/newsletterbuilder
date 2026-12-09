@@ -1,4 +1,9 @@
 import {
+  BadGatewayException,
+  BadRequestException,
+  HttpException,
+} from '@nestjs/common';
+import {
   Args,
   Mutation,
   Parent,
@@ -19,14 +24,22 @@ import {
 import { Permissions } from '@wepublish/permissions/api';
 import {
   CreateNewsletterCampaignArgs,
+  NewsletterAds,
   NewsletterCampaign,
   NewsletterMergeFields,
   NewsletterPublishResult,
   NewsletterReport,
+  NewsletterStoredImage,
+  NewsletterWeather,
   UpdateNewsletterCampaignArgs,
 } from './newsletter-campaign.model';
+import {
+  AdsUnavailableError,
+  NewsletterAdsService,
+} from './newsletter-ads.service';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
+import { NewsletterWeatherService } from './newsletter-weather.service';
 
 @Feature('newsletter-editor')
 @Resolver(() => NewsletterCampaign)
@@ -34,7 +47,9 @@ export class NewsletterCampaignResolver {
   constructor(
     private campaigns: NewsletterCampaignService,
     private mailchimp: NewsletterMailchimpService,
-    private imageLoader: ImageDataloaderService
+    private imageLoader: ImageDataloaderService,
+    private weather: NewsletterWeatherService,
+    private ads: NewsletterAdsService
   ) {}
 
   @Permissions(CanGetNewsletterCampaigns)
@@ -69,6 +84,65 @@ export class NewsletterCampaignResolver {
   @Query(() => NewsletterMergeFields)
   newsletterMergeFields() {
     return this.mailchimp.mergeFields();
+  }
+
+  @Permissions(CanGetNewsletterCampaigns)
+  @Query(() => NewsletterWeather, {
+    nullable: true,
+    description:
+      "Basel's forecast for the day (YYYY-MM-DD), for the weather logo; null when MeteoSwiss has none.",
+  })
+  newsletterWeather(@Args('day') day: string) {
+    return this.weather.forecast(day);
+  }
+
+  @Permissions(CanGetNewsletterCampaigns)
+  @Query(() => Boolean, {
+    description: 'Whether an ad system is set up (NEWSLETTER_ADS_URL).',
+  })
+  newsletterAdsConfigured() {
+    return this.ads.configured();
+  }
+
+  // Mutations, not queries: loading copies the pictures into Mailchimp.
+  @Permissions(CanUpdateNewsletterCampaign)
+  @Mutation(() => NewsletterAds, {
+    description:
+      "The ads booked for the day (YYYY-MM-DD), in their order, pictures copied into Mailchimp's file manager.",
+  })
+  async loadNewsletterAds(@Args('day') day: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      throw new BadRequestException('Der Tag muss als JJJJ-MM-TT kommen.');
+    }
+
+    try {
+      return { day, ...(await this.ads.load(day)) };
+    } catch (cause) {
+      if (cause instanceof AdsUnavailableError) {
+        throw new BadGatewayException(cause.message);
+      }
+
+      throw cause;
+    }
+  }
+
+  @Permissions(CanUpdateNewsletterCampaign)
+  @Mutation(() => NewsletterStoredImage, {
+    description:
+      "Copies a picture (https, PNG/JPEG/GIF) into Mailchimp's file manager, for an ad filled in by hand.",
+  })
+  async importNewsletterAdImage(@Args('url') url: string) {
+    try {
+      return await this.ads.importImage(url);
+    } catch (cause) {
+      if (cause instanceof HttpException) {
+        throw cause;
+      }
+
+      throw new BadRequestException(
+        cause instanceof Error ? cause.message : String(cause)
+      );
+    }
   }
 
   @Permissions(CanCreateNewsletterCampaign)

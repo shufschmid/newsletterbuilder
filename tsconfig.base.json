@@ -38,6 +38,9 @@
       "@wepublish/banner/editor": ["libs/banner/editor/src/index.ts"],
       "@wepublish/banner/website": ["libs/banner/website/src/index.ts"],
       "@wepublish/block-content/api": ["libs/block-content/api/src/index.ts"],
+      "@wepublish/block-content/api/timing": [
+        "libs/block-content/api/src/timing.ts"
+      ],
       "@wepublish/block-content/website": [
         "libs/block-content/website/src/index.ts"
       ],

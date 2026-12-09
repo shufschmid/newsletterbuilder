@@ -53,6 +53,7 @@ function toChoice(node: NewsletterArticleFragment): ArticleChoice | null {
     url: node.url,
     preTitle: revision.preTitle?.trim() || null,
     imageUrl: revision.image?.url ?? null,
+    imageSource: revision.image?.source?.trim() || null,
     publishedAt: node.publishedAt,
     tags: node.tags
       .map(({ tag }) => tag)
@@ -131,6 +132,36 @@ export function loadArticles(now = new Date()): Promise<ArticleChoice[]> {
   return loaded;
 }
 
+/** How far back `loadRecentArticles` looks. */
+const RECENT_DAYS = 3;
+
+/**
+ * The last few days' articles, fetched afresh rather than from the session list.
+ *
+ * `loadArticles` is loaded once per session, so an article published while the
+ * editor is open is not in it. The «Basler*in des Tages» card promises the
+ * *newest* article, and today's appears in the morning, often after the editor
+ * was opened — so its insert asks again for this short window, which is one
+ * small page rather than the whole 90-day list.
+ */
+export async function loadRecentArticles(
+  now = new Date()
+): Promise<ArticleChoice[]> {
+  const from = new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000);
+  const recent = await fetchArticles({
+    published: true,
+    publicationDateFrom: {
+      comparison: DateFilterComparison.GreaterThanOrEqual,
+      date: from.toISOString(),
+    },
+  });
+
+  // The canvas draws from the cache, so a fresh article must land there too.
+  rememberArticles(recent);
+
+  return recent;
+}
+
 /**
  * The document's own teasers, however old their articles are: an issue reopened
  * next spring still has to draw in the canvas, and the picker's 90-day window
@@ -173,6 +204,24 @@ export function searchArticles(
       .toLowerCase()
       .includes(needle);
   });
+}
+
+/**
+ * The newest article carrying `tag`, case ignored.
+ *
+ * Sorted here rather than trusting the order of the list: `loadArticles` does
+ * return it newest-first, but a caller handing in any other list would silently
+ * get an older article. Undefined when none of the last 90 days carries the tag.
+ */
+export function newestWithTag(
+  articles: ArticleChoice[],
+  tag: string
+): ArticleChoice | undefined {
+  return searchArticles(articles, '', tag).reduce<ArticleChoice | undefined>(
+    (newest, article) =>
+      !newest || article.publishedAt > newest.publishedAt ? article : newest,
+    undefined
+  );
 }
 
 /**

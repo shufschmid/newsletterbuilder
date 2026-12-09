@@ -128,6 +128,63 @@ function asUrl(value: unknown, path: string): string {
   return parsed.toString();
 }
 
+/** `#rrggbb`: an ad's tint ends up inside a style attribute. */
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** A picture's address: an absolute https URL, never a merge tag or mailto. */
+function asImageUrl(value: unknown, path: string): string {
+  const url = asUrl(value, path);
+
+  return url.startsWith('https://') ? url : (
+      fail(path, 'muss eine https-Adresse eines Bildes sein')
+    );
+}
+
+/** A list of at most `max` entries, each checked by the caller. */
+function asList(value: unknown, path: string, max: number): unknown[] {
+  if (!Array.isArray(value)) {
+    fail(path, 'muss eine Liste sein');
+  }
+
+  if (value.length > max) {
+    fail(path, `darf höchstens ${max} Einträge enthalten`);
+  }
+
+  return value;
+}
+
+const MAX_ITEMS = 50;
+const MAX_ANSWERS = 20;
+const MAX_BOXES = 50;
+const MAX_ZIPS = 50;
+
+/** A picture's size in pixels, or nothing; only used for its aspect ratio. */
+function asDimension(value: unknown, path: string): number | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 20000
+  ) {
+    return fail(path, 'muss eine ganze Zahl zwischen 1 und 20000 sein');
+  }
+
+  return value;
+}
+
+/** The emoji, bold lead-in and prose a Kurz-News and a Gemeinde box share. */
+function asNewsLine(raw: Record<string, unknown>, path: string) {
+  return {
+    emoji: asString(raw.emoji ?? '', `${path}.emoji`, { max: 20 }),
+    title: asString(raw.title ?? '', `${path}.title`, { max: 300 }),
+    text: asProseArray(raw.text ?? [], `${path}.text`),
+  };
+}
+
 /**
  * An image is the id of an image in the media library, never a URL: the URL is
  * made at render time, in a format every mail client can read. Absent means the
@@ -291,6 +348,233 @@ function parseBlockBody(
       };
     }
 
+    case 'portrait':
+      return {
+        type,
+        articleId:
+          asString(raw.articleId ?? '', `${path}.articleId`, { max: 100 }) ||
+          fail(
+            `${path}.articleId`,
+            'fehlt — bitte im Editor einen Artikel wählen'
+          ),
+      };
+
+    case 'useful':
+      return {
+        type,
+        articleId:
+          asString(raw.articleId ?? '', `${path}.articleId`, { max: 100 }) ||
+          fail(
+            `${path}.articleId`,
+            'fehlt — bitte im Editor den Artikel erstellen oder wählen'
+          ),
+        cta: asString(raw.cta ?? '', `${path}.cta`, { max: 200 }),
+      };
+
+    // The logo is only a picture: an issue without one simply has none, so a
+    // blank address is kept and the renderer leaves the block out.
+    case 'weatherLogo':
+      return {
+        type,
+        imageUrl:
+          isBlank(raw.imageUrl) ? '' : (
+            asImageUrl(raw.imageUrl, `${path}.imageUrl`)
+          ),
+        alt: asString(raw.alt ?? '', `${path}.alt`, { max: 300 }),
+        ...(isBlank(raw.href) ? {} : { href: asUrl(raw.href, `${path}.href`) }),
+        ...(isBlank(raw.weather) ?
+          {}
+        : { weather: asString(raw.weather, `${path}.weather`, { max: 30 }) }),
+        ...(isBlank(raw.day) ?
+          {}
+        : { day: asString(raw.day, `${path}.day`, { max: 10 }) }),
+      };
+
+    case 'greeting':
+      return {
+        type,
+        author: asString(raw.author ?? '', `${path}.author`, { max: 200 }),
+        ...(isBlank(raw.imageUrl) ?
+          {}
+        : { imageUrl: asImageUrl(raw.imageUrl, `${path}.imageUrl`) }),
+        ...(isBlank(raw.authorUrl) ?
+          {}
+        : { authorUrl: asUrl(raw.authorUrl, `${path}.authorUrl`) }),
+        text: asProseArray(raw.text ?? [], `${path}.text`),
+      };
+
+    case 'dailyArticles':
+      return {
+        type,
+        title: asString(raw.title ?? '', `${path}.title`, { max: 200 }),
+        articles: asList(raw.articles, `${path}.articles`, MAX_ITEMS).map(
+          (entry, index) => {
+            const at = `${path}.articles[${index}]`;
+            const article = asRecord(entry, at);
+
+            return {
+              articleId:
+                asString(article.articleId ?? '', `${at}.articleId`, {
+                  max: 100,
+                }).trim() || fail(`${at}.articleId`, 'fehlt'),
+              ...(article.hidden === true ? { hidden: true } : {}),
+            };
+          }
+        ),
+        ...(isBlank(raw.day) ?
+          {}
+        : { day: asString(raw.day, `${path}.day`, { max: 10 }) }),
+      };
+
+    case 'shortNews':
+      return {
+        type,
+        title: asString(raw.title ?? '', `${path}.title`, { max: 200 }),
+        items: asList(raw.items, `${path}.items`, MAX_ITEMS).map(
+          (entry, index) => {
+            const at = `${path}.items[${index}]`;
+            const item = asRecord(entry, at);
+
+            return {
+              articleId:
+                isBlank(item.articleId) ? undefined : (
+                  asString(item.articleId, `${at}.articleId`, { max: 100 })
+                ),
+              hidden: item.hidden === true ? true : undefined,
+              ...asNewsLine(item, at),
+            };
+          }
+        ),
+      };
+
+    case 'question':
+      return {
+        type,
+        articleId:
+          asString(raw.articleId ?? '', `${path}.articleId`, { max: 100 }) ||
+          fail(`${path}.articleId`, 'fehlt'),
+        pollId:
+          asString(raw.pollId ?? '', `${path}.pollId`, { max: 100 }) ||
+          fail(`${path}.pollId`, 'fehlt'),
+        url: asUrl(raw.url, `${path}.url`),
+        imageId: asImageId(raw.imageId, `${path}.imageId`),
+        title: asString(raw.title ?? '', `${path}.title`, { max: 200 }),
+        question: asString(raw.question ?? '', `${path}.question`, {
+          max: 500,
+        }),
+        intro: asProseArray(raw.intro ?? [], `${path}.intro`),
+        answers: asList(raw.answers, `${path}.answers`, MAX_ANSWERS).map(
+          (entry, index) => {
+            const at = `${path}.answers[${index}]`;
+            const answer = asRecord(entry, at);
+
+            return {
+              id:
+                asString(answer.id ?? '', `${at}.id`, { max: 100 }) ||
+                fail(`${at}.id`, 'fehlt'),
+              label: asString(answer.label ?? '', `${at}.label`, { max: 300 }),
+            };
+          }
+        ),
+        cta: asString(raw.cta ?? '', `${path}.cta`, { max: 200 }),
+      };
+
+    case 'community': {
+      const field = asString(raw.field ?? '', `${path}.field`, {
+        max: 100,
+      }).trim();
+
+      // The field and every postcode end up inside `*|IF:FIELD=zip|*`, so the
+      // same rules as a block's own condition apply — see `asCondition`.
+      if (field && !MERGE_TAG_NAME.test(field)) {
+        fail(`${path}.field`, 'muss ein Merge-Feld wie PLZ sein');
+      }
+
+      return {
+        type,
+        title: asString(raw.title ?? '', `${path}.title`, { max: 200 }),
+        field,
+        collapsed: raw.collapsed === true ? true : undefined,
+        boxes: asList(raw.boxes, `${path}.boxes`, MAX_BOXES).map(
+          (entry, index) => {
+            const at = `${path}.boxes[${index}]`;
+            const box = asRecord(entry, at);
+
+            return {
+              label: asString(box.label ?? '', `${at}.label`, { max: 100 }),
+              zips: asList(box.zips ?? [], `${at}.zips`, MAX_ZIPS).map(
+                (zip, which) => {
+                  const value = asString(zip, `${at}.zips[${which}]`, {
+                    max: 10,
+                  }).trim();
+
+                  if (!/^[A-Za-z0-9-]+$/.test(value)) {
+                    fail(
+                      `${at}.zips[${which}]`,
+                      'muss eine Postleitzahl wie 4125 sein'
+                    );
+                  }
+
+                  return value;
+                }
+              ),
+              ...asNewsLine(box, at),
+              gemeinde:
+                isBlank(box.gemeinde) ? undefined : (
+                  asString(box.gemeinde, `${at}.gemeinde`, { max: 100 })
+                ),
+              sources:
+                box.sources === undefined ?
+                  undefined
+                : asList(box.sources, `${at}.sources`, MAX_ITEMS).map(
+                    (entry, which) => {
+                      const source = asRecord(entry, `${at}.sources[${which}]`);
+
+                      return {
+                        id: asString(
+                          String(source.id ?? ''),
+                          `${at}.sources[${which}].id`,
+                          { max: 100 }
+                        ),
+                        status: asString(
+                          source.status ?? '',
+                          `${at}.sources[${which}].status`,
+                          { max: 50 }
+                        ),
+                      };
+                    }
+                  ),
+            };
+          }
+        ),
+      };
+    }
+
+    // Who gets it is the block's `condition`, checked like every other one;
+    // without one the renderer leaves the box out (`questionResultShown`).
+    case 'questionResult': {
+      const imageWidth = asDimension(raw.imageWidth, `${path}.imageWidth`);
+      const imageHeight = asDimension(raw.imageHeight, `${path}.imageHeight`);
+
+      return {
+        type,
+        title: asString(raw.title ?? '', `${path}.title`, { max: 200 }),
+        imageUrl:
+          isBlank(raw.imageUrl) ? undefined : (
+            asUrl(raw.imageUrl, `${path}.imageUrl`)
+          ),
+        imageWidth,
+        imageHeight,
+        alt: asString(raw.alt ?? '', `${path}.alt`, { max: 500 }),
+        url: isBlank(raw.url) ? undefined : asUrl(raw.url, `${path}.url`),
+        text: asProseArray(raw.text ?? [], `${path}.text`),
+        date:
+          isBlank(raw.date) ? undefined : (
+            asString(raw.date, `${path}.date`, { max: 10 })
+          ),
+      };
+    }
+
     case 'heading':
       return { type, text: asString(raw.text, `${path}.text`, { max: 300 }) };
 
@@ -336,6 +620,64 @@ function parseBlockBody(
           href: asUrl(link.href, `${path}.link.href`),
         },
         imageId: asImageId(raw.imageId, `${path}.imageId`),
+      };
+    }
+
+    // An empty one is a free place and is kept: `adShown` leaves it out of
+    // the mail. The tint becomes a CSS value, so only `#rrggbb` gets through.
+    case 'ad': {
+      const link =
+        isBlank(raw.link) ? undefined : asRecord(raw.link, `${path}.link`);
+      const background =
+        isBlank(raw.background) ? undefined : (
+          asString(raw.background, `${path}.background`, { max: 7 })
+        );
+
+      if (background !== undefined && !HEX_COLOR.test(background)) {
+        fail(`${path}.background`, 'muss eine Farbe wie #A9EEA7 sein');
+      }
+
+      return {
+        type,
+        bookingId:
+          isBlank(raw.bookingId) ? undefined : (
+            asString(raw.bookingId, `${path}.bookingId`, { max: 200 })
+          ),
+        version:
+          isBlank(raw.version) ? undefined : (
+            asString(raw.version, `${path}.version`, { max: 200 })
+          ),
+        day:
+          isBlank(raw.day) ? undefined : (
+            asString(raw.day, `${path}.day`, { max: 10 })
+          ),
+        label: asString(raw.label ?? '', `${path}.label`, { max: 100 }),
+        sponsor: asString(raw.sponsor ?? '', `${path}.sponsor`, { max: 200 }),
+        background,
+        imageUrl:
+          isBlank(raw.imageUrl) ? undefined : (
+            asImageUrl(raw.imageUrl, `${path}.imageUrl`)
+          ),
+        imageWidth: asDimension(raw.imageWidth, `${path}.imageWidth`),
+        imageHeight: asDimension(raw.imageHeight, `${path}.imageHeight`),
+        alt: asString(raw.alt ?? '', `${path}.alt`, { max: 500 }),
+        credit: asString(raw.credit ?? '', `${path}.credit`, { max: 200 }),
+        href: isBlank(raw.href) ? undefined : asUrl(raw.href, `${path}.href`),
+        title: asString(raw.title ?? '', `${path}.title`, { max: 300 }),
+        text: asProseArray(raw.text ?? [], `${path}.text`),
+        link:
+          link && !isBlank(link.href) ?
+            {
+              label: asString(link.label ?? '', `${path}.link.label`, {
+                max: 200,
+              }),
+              href: asUrl(link.href, `${path}.link.href`),
+            }
+          : undefined,
+        notice:
+          isBlank(raw.notice) ? undefined : (
+            asString(raw.notice, `${path}.notice`, { max: 1000 })
+          ),
       };
     }
 

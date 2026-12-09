@@ -13,6 +13,7 @@ import type { Data } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
 import {
   getApiClientV2,
+  getSettings,
   NewsletterCampaignDocument,
   NewsletterCampaignQuery,
   NewsletterCampaignQueryVariables,
@@ -22,7 +23,12 @@ import {
   PublishNewsletterCampaignMutation,
   UpdateNewsletterCampaignDocument,
 } from '@wepublish/editor/api';
-import { articleIdsIn, NewsletterDocument } from '@wepublish/newsletter/email';
+import {
+  articleIdsIn,
+  dailyIdsIn,
+  NewsletterDocument,
+  rubricIdsIn,
+} from '@wepublish/newsletter/email';
 import {
   createCheckedPermissionComponent,
   PermissionControl,
@@ -31,6 +37,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { ArticleChoice, loadArticles, loadArticlesByIds } from './articles';
+import { loadRubricArticles } from './rubric-articles';
+import { loadDailyArticles } from './daily-articles';
 import { createConfig } from './config';
 import { fromPuckData, toPuckData } from './convert';
 import { EditorStyles } from './editor-styles';
@@ -46,6 +54,13 @@ type DraftCampaign =
   PublishNewsletterCampaignMutation['publishNewsletterCampaign']['campaign'];
 
 const time = () => new Date().toLocaleTimeString();
+
+/**
+ * The medium the editor runs for, as the One-Messages banner reads it: the
+ * build's `APP_NAME` in development, the server's settings blob in production.
+ */
+const currentMedium = () =>
+  (process.env.APP_NAME || getSettings().medium || '').toLowerCase();
 
 function NewsletterCampaignEditor() {
   const { id = '' } = useParams();
@@ -77,7 +92,10 @@ function NewsletterCampaignEditor() {
 
   // Rebuilt from the cached article list when the language changes, without
   // touching the campaign document — `t` must not trigger the load effect below.
-  const config = useMemo(() => createConfig(articles, t), [articles, t]);
+  const config = useMemo(
+    () => createConfig(articles, t, { medium: currentMedium() }),
+    [articles, t]
+  );
 
   const [updateCampaign] = useMutation(UpdateNewsletterCampaignDocument);
   const [publishCampaign] = useMutation(PublishNewsletterCampaignDocument);
@@ -139,7 +157,15 @@ function NewsletterCampaignEditor() {
         const document = loaded.document as NewsletterDocument;
 
         rememberImages(loaded.images);
-        await loadArticlesByIds(articleIdsIn(document)).catch(() => undefined);
+        await Promise.all([
+          loadArticlesByIds(articleIdsIn(document)).catch(() => undefined),
+          loadRubricArticles(rubricIdsIn(document), { refresh: true }).catch(
+            () => undefined
+          ),
+          loadDailyArticles(dailyIdsIn(document), { refresh: true }).catch(
+            () => undefined
+          ),
+        ]);
 
         setArticles(loadedArticles);
         setCampaign(loaded);

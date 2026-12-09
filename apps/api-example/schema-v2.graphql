@@ -4722,6 +4722,11 @@ type Mutation {
   """Import HTML/subject from the mail provider, overwriting local content"""
   importMailTemplatesFromProvider: Int!
 
+  """
+  Copies a picture (https, PNG/JPEG/GIF) into Mailchimp's file manager, for an ad filled in by hand.
+  """
+  importNewsletterAdImage(url: String!): NewsletterStoredImage!
+
   """Imports an article from a peer as a draft."""
   importPeerArticle(articleId: String!, options: ImportArticleOptions! = {importAuthors: true, importContentImages: true, importTags: true}, peerId: String!): Article!
 
@@ -4756,6 +4761,11 @@ type Mutation {
 
   """Likes an article."""
   likeArticle(id: String!): Article!
+
+  """
+  The ads booked for the day (YYYY-MM-DD), in their order, pictures copied into Mailchimp's file manager.
+  """
+  loadNewsletterAds(day: String!): NewsletterAds!
 
   """Marks an invoice as paid."""
   markInvoiceAsPaid(id: String!, sendMail: Boolean! = true): Invoice!
@@ -5321,6 +5331,51 @@ enum NavigationLinkType {
   Page
 }
 
+"""
+One booked ad, copied from the ad system; its picture is in Mailchimp's file manager.
+"""
+type NewsletterAd {
+  alt: String!
+
+  """#rrggbb"""
+  background: String
+  bookingId: String
+  credit: String!
+
+  """YYYY-MM-DD"""
+  day: String
+  href: String
+  imageHeight: Int
+  imageUrl: String
+  imageWidth: Int
+  label: String!
+  link: NewsletterAdLink
+
+  """For the editor: why the place is empty or the picture missing."""
+  notice: String
+  sponsor: String!
+  text: [String!]!
+  title: String!
+  version: String
+}
+
+"""An ad's call to action."""
+type NewsletterAdLink {
+  href: String!
+  label: String!
+}
+
+type NewsletterAds {
+  """In the order they run."""
+  ads: [NewsletterAd!]!
+
+  """YYYY-MM-DD"""
+  day: String!
+
+  """Ads left out, or pictures not copied, and why."""
+  errors: [String!]!
+}
+
 type NewsletterCampaign {
   blockCount: Int!
   createdAt: DateTime!
@@ -5368,6 +5423,32 @@ type NewsletterReport {
   bytes: Int!
   missingArticles: [String!]!
   missingFooter: [String!]!
+}
+
+"""A picture in Mailchimp's file manager."""
+type NewsletterStoredImage {
+  height: Int
+  url: String!
+  width: Int
+}
+
+"""
+MeteoSwiss' local forecast for Basel on one day (Quelle: MeteoSchweiz, CC BY 4.0).
+"""
+type NewsletterWeather {
+  """YYYY-MM-DD"""
+  day: String!
+  max: Float
+  min: Float
+
+  """Precipitation in mm."""
+  precipitation: Float
+
+  """The forecast run, YYYYMMDDHHmm UTC."""
+  run: String!
+
+  """MeteoSwiss' daytime pictogram, 1–42."""
+  symbol: Int!
 }
 
 type NotificationConfirmation {
@@ -7414,6 +7495,9 @@ type Query {
 
   "\n      Returns all new subscribers in a given timeframe.\n      Includes already deactivated ones.\n    "
   newSubscribers(end: DateTime, start: DateTime!): [DashboardSubscription!]!
+
+  """Whether an ad system is set up (NEWSLETTER_ADS_URL)."""
+  newsletterAdsConfigured: Boolean!
   newsletterCampaign(id: String!): NewsletterCampaign!
 
   """The stored issue rendered as the HTML Mailchimp receives."""
@@ -7421,6 +7505,11 @@ type Query {
   newsletterCampaignReport(id: String!): NewsletterReport!
   newsletterCampaigns(includeArchived: Boolean! = false): [NewsletterCampaign!]!
   newsletterMergeFields: NewsletterMergeFields!
+
+  """
+  Basel's forecast for the day (YYYY-MM-DD), for the weather logo; null when MeteoSwiss has none.
+  """
+  newsletterWeather(day: String!): NewsletterWeather
 
   """
   Returns the instance-wide notification confirmations. Requires authentication.

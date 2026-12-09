@@ -1,7 +1,10 @@
 import type { NewsletterDocument } from './document';
 import {
   articleIdsIn,
+  articleImageWidths,
   imagesIn,
+  portraitFromArticle,
+  portraitIdsIn,
   resolveImages,
   resolveTeasers,
   teaserFromArticle,
@@ -82,5 +85,107 @@ describe('images', () => {
       imageUrl: 'https://media.example.com/logo',
     });
     expect(blocks[5]).toMatchObject({ src: undefined });
+  });
+});
+
+describe('the «Basler*in des Tages» card', () => {
+  const withCard: NewsletterDocument = {
+    preheader: '',
+    blocks: [
+      { type: 'teaser', variant: 'big', articleId: 'article-1' },
+      { type: 'portrait', articleId: 'article-1' },
+      { type: 'portrait', articleId: 'gone' },
+      { type: 'teaser', variant: 'short', articleId: 'teaser-only' },
+    ],
+  };
+
+  it('is resolved like a teaser, credit included', () => {
+    const resolved = resolveTeasers(
+      withCard,
+      new Map([
+        [article.id, { ...article, imageSource: ' Screenshot Instagram ' }],
+      ])
+    );
+
+    expect(resolved.missing).toEqual(['gone', 'teaser-only']);
+    expect(resolved.document.blocks[1]).toMatchObject({
+      teaser: { title: 'Solar im Winter', imageSource: 'Screenshot Instagram' },
+    });
+  });
+
+  const body = [{ runs: [{ text: 'er die Passage zur Kunstmeile macht.' }] }];
+  const blocks = {
+    body,
+    imageUrl: 'https://media.example.com/block-photo?format=jpeg',
+    imageSource: ' Bajour ',
+  };
+
+  it('takes the text and, without an article image, the photo from the blocks', () => {
+    expect(
+      portraitFromArticle({ ...article, imageUrl: null, blocks })
+    ).toMatchObject({
+      kicker: 'SUPSI',
+      imageUrl: 'https://media.example.com/block-photo?format=jpeg',
+      imageSource: 'Bajour',
+      body,
+    });
+  });
+
+  it('keeps the article image and its credit over the image block', () => {
+    expect(
+      portraitFromArticle({ ...article, imageSource: 'Archiv', blocks })
+    ).toMatchObject({
+      imageUrl: article.imageUrl,
+      imageSource: 'Archiv',
+      body,
+    });
+  });
+
+  it('makes the links to the site absolute against the article address', () => {
+    expect(
+      portraitFromArticle({
+        ...article,
+        blocks: {
+          ...blocks,
+          body: [{ runs: [{ text: 'mehr', href: '/a/mehr' }] }],
+        },
+      }).body
+    ).toEqual([
+      { runs: [{ text: 'mehr', href: 'https://example.com/a/mehr' }] },
+    ]);
+  });
+
+  it('is a plain teaser while the blocks are not loaded', () => {
+    expect(portraitFromArticle(article)).toEqual(teaserFromArticle(article));
+  });
+
+  it('reads the blocks for the card only, not for a teaser of the same article', () => {
+    const resolved = resolveTeasers(
+      withCard,
+      new Map([[article.id, { ...article, blocks }]])
+    );
+
+    expect(resolved.document.blocks[0]).toMatchObject({
+      teaser: { title: 'Solar im Winter' },
+    });
+    expect(resolved.document.blocks[0]).not.toHaveProperty('teaser.body');
+    expect(resolved.document.blocks[1]).toMatchObject({ teaser: { body } });
+  });
+
+  it('asks for its article and draws the image across the column', () => {
+    expect(articleIdsIn(withCard)).toEqual([
+      'article-1',
+      'article-1',
+      'gone',
+      'teaser-only',
+    ]);
+    expect(portraitIdsIn(withCard)).toEqual(['article-1', 'gone']);
+    expect(articleImageWidths(withCard)).toEqual(
+      new Map([
+        ['article-1', theme.contentWidth],
+        ['gone', theme.contentWidth],
+        ['teaser-only', theme.bigTeaser.imageWidth],
+      ])
+    );
   });
 });

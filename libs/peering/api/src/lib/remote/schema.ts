@@ -4052,6 +4052,8 @@ export type Mutation = {
   importEvent: Scalars['String']['output'];
   /** Import HTML/subject from the mail provider, overwriting local content */
   importMailTemplatesFromProvider: Scalars['Int']['output'];
+  /** Copies a picture (https, PNG/JPEG/GIF) into Mailchimp's file manager, for an ad filled in by hand. */
+  importNewsletterAdImage: NewsletterStoredImage;
   /** Imports an article from a peer as a draft. */
   importPeerArticle: Article;
   /** Imports a subscription. */
@@ -4060,6 +4062,8 @@ export type Mutation = {
   keepDeliverySuggestion: Scalars['Boolean']['output'];
   /** Likes an article. */
   likeArticle: Article;
+  /** The ads booked for the day (YYYY-MM-DD), in their order, pictures copied into Mailchimp's file manager. */
+  loadNewsletterAds: NewsletterAds;
   /** Marks an invoice as paid. */
   markInvoiceAsPaid: Invoice;
   /** Marks a notification as read for the current user. Requires authentication. */
@@ -5363,6 +5367,11 @@ export type MutationImportEventArgs = {
 };
 
 
+export type MutationImportNewsletterAdImageArgs = {
+  url: Scalars['String']['input'];
+};
+
+
 export type MutationImportPeerArticleArgs = {
   articleId: Scalars['String']['input'];
   options?: ImportArticleOptions;
@@ -5393,6 +5402,11 @@ export type MutationKeepDeliverySuggestionArgs = {
 
 export type MutationLikeArticleArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationLoadNewsletterAdsArgs = {
+  day: Scalars['String']['input'];
 };
 
 
@@ -6397,6 +6411,47 @@ export enum NavigationLinkType {
   Page = 'Page'
 }
 
+/** One booked ad, copied from the ad system; its picture is in Mailchimp's file manager. */
+export type NewsletterAd = {
+  __typename?: 'NewsletterAd';
+  alt: Scalars['String']['output'];
+  /** #rrggbb */
+  background?: Maybe<Scalars['String']['output']>;
+  bookingId?: Maybe<Scalars['String']['output']>;
+  credit: Scalars['String']['output'];
+  /** YYYY-MM-DD */
+  day?: Maybe<Scalars['String']['output']>;
+  href?: Maybe<Scalars['String']['output']>;
+  imageHeight?: Maybe<Scalars['Int']['output']>;
+  imageUrl?: Maybe<Scalars['String']['output']>;
+  imageWidth?: Maybe<Scalars['Int']['output']>;
+  label: Scalars['String']['output'];
+  link?: Maybe<NewsletterAdLink>;
+  /** For the editor: why the place is empty or the picture missing. */
+  notice?: Maybe<Scalars['String']['output']>;
+  sponsor: Scalars['String']['output'];
+  text: Array<Scalars['String']['output']>;
+  title: Scalars['String']['output'];
+  version?: Maybe<Scalars['String']['output']>;
+};
+
+/** An ad's call to action. */
+export type NewsletterAdLink = {
+  __typename?: 'NewsletterAdLink';
+  href: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+};
+
+export type NewsletterAds = {
+  __typename?: 'NewsletterAds';
+  /** In the order they run. */
+  ads: Array<NewsletterAd>;
+  /** YYYY-MM-DD */
+  day: Scalars['String']['output'];
+  /** Ads left out, or pictures not copied, and why. */
+  errors: Array<Scalars['String']['output']>;
+};
+
 export type NewsletterCampaign = {
   __typename?: 'NewsletterCampaign';
   blockCount: Scalars['Int']['output'];
@@ -6450,6 +6505,29 @@ export type NewsletterReport = {
   bytes: Scalars['Int']['output'];
   missingArticles: Array<Scalars['String']['output']>;
   missingFooter: Array<Scalars['String']['output']>;
+};
+
+/** A picture in Mailchimp's file manager. */
+export type NewsletterStoredImage = {
+  __typename?: 'NewsletterStoredImage';
+  height?: Maybe<Scalars['Int']['output']>;
+  url: Scalars['String']['output'];
+  width?: Maybe<Scalars['Int']['output']>;
+};
+
+/** MeteoSwiss' local forecast for Basel on one day (Quelle: MeteoSchweiz, CC BY 4.0). */
+export type NewsletterWeather = {
+  __typename?: 'NewsletterWeather';
+  /** YYYY-MM-DD */
+  day: Scalars['String']['output'];
+  max?: Maybe<Scalars['Float']['output']>;
+  min?: Maybe<Scalars['Float']['output']>;
+  /** Precipitation in mm. */
+  precipitation?: Maybe<Scalars['Float']['output']>;
+  /** The forecast run, YYYYMMDDHHmm UTC. */
+  run: Scalars['String']['output'];
+  /** MeteoSwiss' daytime pictogram, 1–42. */
+  symbol: Scalars['Int']['output'];
 };
 
 export type NotificationConfirmation = {
@@ -8201,12 +8279,16 @@ export type Query = {
    *
    */
   newSubscribers: Array<DashboardSubscription>;
+  /** Whether an ad system is set up (NEWSLETTER_ADS_URL). */
+  newsletterAdsConfigured: Scalars['Boolean']['output'];
   newsletterCampaign: NewsletterCampaign;
   /** The stored issue rendered as the HTML Mailchimp receives. */
   newsletterCampaignPreview: Scalars['String']['output'];
   newsletterCampaignReport: NewsletterReport;
   newsletterCampaigns: Array<NewsletterCampaign>;
   newsletterMergeFields: NewsletterMergeFields;
+  /** Basel's forecast for the day (YYYY-MM-DD), for the weather logo; null when MeteoSwiss has none. */
+  newsletterWeather?: Maybe<NewsletterWeather>;
   /** Returns the instance-wide notification confirmations. Requires authentication. */
   notificationConfirmations: Array<NotificationConfirmation>;
   /** Returns the current user's read notifications. Requires authentication. */
@@ -9019,6 +9101,11 @@ export type QueryNewsletterCampaignReportArgs = {
 
 export type QueryNewsletterCampaignsArgs = {
   includeArchived?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryNewsletterWeatherArgs = {
+  day: Scalars['String']['input'];
 };
 
 

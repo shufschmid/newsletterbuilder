@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
+import { NewsletterAdsService } from './newsletter-ads.service';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
 import { NewsletterRenderService } from './newsletter-render.service';
@@ -34,6 +35,7 @@ describe('NewsletterCampaignService', () => {
   };
   let renderer: { render: Mock };
   let mailchimp: { pushDraft: Mock; editUrls: Mock };
+  let ads: { place: Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -61,12 +63,15 @@ describe('NewsletterCampaignService', () => {
         .mockResolvedValue((webId: number) => `https://mc/edit?id=${webId}`),
     };
 
+    ads = { place: vi.fn(async (doc: typeof document) => doc) };
+
     const module = await Test.createTestingModule({
       providers: [
         NewsletterCampaignService,
         { provide: PrismaClient, useValue: prisma },
         { provide: NewsletterRenderService, useValue: renderer },
         { provide: NewsletterMailchimpService, useValue: mailchimp },
+        { provide: NewsletterAdsService, useValue: ads },
       ],
     }).compile();
 
@@ -178,6 +183,10 @@ describe('NewsletterCampaignService', () => {
       document: expect.objectContaining({ preheader: 'Vorschau' }),
     });
     expect(created().document.blocks).toHaveLength(2);
+    // The copy gets the new day's ads, never the original's.
+    expect(ads.place).toHaveBeenCalledWith(
+      expect.objectContaining({ preheader: 'Vorschau' })
+    );
     expect(copy).toEqual(
       expect.objectContaining({ title: 'Ausgabe 1 (Kopie)' })
     );

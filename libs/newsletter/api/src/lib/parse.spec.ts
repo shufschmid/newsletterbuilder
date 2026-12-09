@@ -17,6 +17,7 @@ const EVERY_BLOCK: NewsletterDocument = {
     { type: 'teaser', variant: 'big', articleId: 'article-1' },
     { type: 'divider' },
     { type: 'teaser', variant: 'short', articleId: 'article-2' },
+    { type: 'portrait', articleId: 'article-3' },
     { type: 'footer', title: 'Fusszeile', lines: ['Redaktion'] },
   ],
 };
@@ -29,6 +30,12 @@ describe('parseDocument', () => {
       document.blocks.map(block => block.type);
 
     expect(types(parseDocument(EVERY_BLOCK))).toEqual(types(EVERY_BLOCK));
+  });
+
+  it('refuses a «Basler*in des Tages» card without an article', () => {
+    expect(() => parseDocument(withBlocks({ type: 'portrait' }))).toThrow(
+      DocumentError
+    );
   });
 
   it('accepts the document a new issue starts from', () => {

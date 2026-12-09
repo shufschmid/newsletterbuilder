@@ -13,6 +13,7 @@
  */
 import type { Data } from '@puckeditor/core';
 import type {
+  AdContent,
   Gutter,
   MergeCondition,
   NewsletterBlock,
@@ -24,20 +25,14 @@ import {
   DEFAULT_GUTTER,
 } from '@wepublish/newsletter/email';
 import { lookupArticle } from './articles';
+import { toZips } from './community';
 import { NO_CONDITION } from './condition-field';
+import { fromLines, toLines } from './lines';
+import { editsOf, lookupRubric } from './rubric-articles';
+import { kindForLogo } from './weather';
 
 export type { NewsletterDocument };
-
-export const toLines = (value: unknown): string[] =>
-  typeof value === 'string' ?
-    value
-      .split('\n')
-      .map(line => line.trim())
-      .filter(line => line.length > 0)
-  : [];
-
-const fromLines = (lines: string[] | undefined): string =>
-  (lines ?? []).join('\n');
+export { toLines };
 
 /** Blank optional fields come back from Puck as `''`; the document wants them gone. */
 const clean = (value: unknown): string | undefined => {
@@ -172,11 +167,227 @@ function toBlockBody(type: string, props: Props): NewsletterBlock | undefined {
           }
         : undefined;
     }
+    case 'portrait':
+    case 'useful': {
+      // Only the id is stored: the text and photo are the article's, and an
+      // edit made in the block is written into the article, not here. A card
+      // whose article is not created yet is a placeholder, left out of the
+      // save rather than failing it.
+      const article = props.article as { id?: unknown } | undefined;
+      const articleId = clean(article?.id);
+
+      if (!articleId) {
+        return undefined;
+      }
+
+      return type === 'useful' ?
+          { type, articleId, cta: str(props.cta) }
+        : { type, articleId };
+    }
+    case 'shortNews':
+      return {
+        type,
+        title: str(props.title),
+        items: asItems(props.items).map(item => ({
+          articleId: clean(item.articleId),
+          hidden: item.hidden === true ? true : undefined,
+          emoji: str(item.emoji).trim(),
+          title: str(item.title).trim(),
+          text: toLines(item.text),
+        })),
+      };
+    case 'weatherLogo': {
+      const href = clean(props.href);
+      const weather = clean(props.weather);
+      const day = clean(props.day);
+
+      return {
+        type,
+        imageUrl: str(props.imageUrl).trim(),
+        alt: str(props.alt).trim(),
+        ...(href ? { href } : {}),
+        ...(weather ? { weather } : {}),
+        ...(day ? { day } : {}),
+      };
+    }
+    case 'greeting': {
+      const imageUrl = clean(props.imageUrl);
+      const authorUrl = clean(props.authorUrl);
+
+      return {
+        type,
+        author: str(props.author).trim(),
+        ...(imageUrl ? { imageUrl } : {}),
+        ...(authorUrl ? { authorUrl } : {}),
+        text: toLines(props.text),
+      };
+    }
+    // Kept when empty: a list put together before the day's first article
+    // must survive the save, and the renderer leaves an empty one out.
+    case 'dailyArticles': {
+      const day = clean(props.day);
+
+      return {
+        type,
+        title: str(props.title),
+        articles: asItems(props.articles).flatMap(entry => {
+          const articleId = clean(entry.articleId);
+
+          return articleId ?
+              [
+                {
+                  articleId,
+                  ...(entry.hidden === true ? { hidden: true } : {}),
+                },
+              ]
+            : [];
+        }),
+        ...(day ? { day } : {}),
+      };
+    }
+    case 'question': {
+      const articleId = clean(props.articleId);
+      const pollId = clean(props.pollId);
+      const url = clean(props.url);
+
+      // Nothing found since the morning: there is no question to send.
+      if (!articleId || !pollId || !url) {
+        return undefined;
+      }
+
+      return {
+        type,
+        articleId,
+        pollId,
+        url,
+        imageId: clean(props.imageId),
+        title: str(props.title),
+        question: str(props.question).trim(),
+        intro: toLines(props.intro),
+        answers: asItems(props.answers).flatMap(answer => {
+          const id = clean(answer.id);
+
+          return id ? [{ id, label: str(answer.label).trim() }] : [];
+        }),
+        cta: str(props.cta),
+      };
+    }
+    case 'community':
+      return {
+        type,
+        title: str(props.title),
+        field: str(props.field).trim(),
+        collapsed: props.collapsed === true ? true : undefined,
+        boxes: asItems(props.boxes).map(box => ({
+          label: str(box.label).trim(),
+          zips: toZips(box.zips),
+          emoji: str(box.emoji).trim(),
+          title: str(box.title).trim(),
+          text: toLines(box.text),
+          gemeinde: clean(box.gemeinde),
+          sources: asSources(box.sources),
+        })),
+      };
+    // Kept when empty: an empty ad is a free place, which `adShown` keeps
+    // out of the mail but the canvas shows, for loading or filling in.
+    case 'ad': {
+      const label = str(props.linkLabel).trim();
+      const href = clean(props.linkHref);
+      const imageUrl = clean(props.imageUrl);
+      // The size belongs to the picture it was read from: an address typed
+      // over by hand would otherwise go out with the old picture's height.
+      const sized =
+        imageUrl !== undefined && str(props.imageSizedFor) === imageUrl;
+
+      const bookingId = clean(props.bookingId);
+      const filled = Boolean(
+        str(props.title).trim() || imageUrl || toLines(props.text).length
+      );
+
+      return {
+        type,
+        bookingId,
+        version: clean(props.version),
+        day: clean(props.day),
+        label: str(props.label).trim(),
+        sponsor: str(props.sponsor).trim(),
+        background: toColor(props.background),
+        imageUrl,
+        imageWidth: sized ? toSize(props.imageWidth) : undefined,
+        imageHeight: sized ? toSize(props.imageHeight) : undefined,
+        alt: str(props.alt).trim().slice(0, MAX_ALT),
+        credit: str(props.credit).trim(),
+        href: clean(props.href),
+        title: str(props.title),
+        text: toLines(props.text),
+        link: href ? { label, href } : undefined,
+        // Only while it still applies: an empty place, or a booking whose
+        // picture is missing. Filled in by hand or given a picture, it goes.
+        notice:
+          !filled || (bookingId && !imageUrl) ? clean(props.notice) : undefined,
+      };
+    }
+    // Kept with no text or condition yet, so a block placed before Sokrates
+    // has written survives the save; `questionResultShown` keeps it out of
+    // the mail until both are there, never sending it to the whole audience.
+    case 'questionResult':
+      return {
+        type,
+        title: str(props.title),
+        imageUrl: clean(props.imageUrl),
+        imageWidth: toSize(props.imageWidth),
+        imageHeight: toSize(props.imageHeight),
+        alt: str(props.alt).trim().slice(0, MAX_ALT),
+        url: clean(props.url),
+        text: toLines(props.text),
+        date: clean(props.date),
+      };
     default:
       // A component Puck knows about but this function does not would otherwise
       // vanish silently on the next save.
       return undefined;
   }
+}
+
+/** What `parseDocument` accepts for an image's alt text. */
+const MAX_ALT = 500;
+
+/** A picture's stored size: a positive whole number, or nothing. */
+const toSize = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 ?
+    value
+  : undefined;
+
+/** The Dorfkönig reports behind a box, as far as they are well-formed. */
+const asSources = (value: unknown) => {
+  const sources = asItems(value).flatMap(source => {
+    const id =
+      typeof source.id === 'number' ? String(source.id) : clean(source.id);
+
+    return id ? [{ id, status: str(source.status).trim() }] : [];
+  });
+
+  return sources.length ? sources : undefined;
+};
+
+/** An array field's items; anything that is not an object is skipped. */
+const asItems = (value: unknown): Props[] =>
+  Array.isArray(value) ?
+    value.filter(
+      (item): item is Props =>
+        typeof item === 'object' && item !== null && !Array.isArray(item)
+    )
+  : [];
+
+/**
+ * The article's own text and photo as the block's edit fields. Read from the
+ * cache the editor filled before converting; `syncedFor` tells the block's
+ * `resolveData` they are already in, so opening an issue is not an edit.
+ */
+export function rubricEditProps(articleId: string | undefined): Props {
+  const article = lookupRubric(articleId);
+
+  return article ? { ...editsOf(article), syncedFor: article.id } : {};
 }
 
 /**
@@ -256,7 +467,137 @@ function toFieldProps(block: NewsletterBlock, index: number): Props {
           title: lookupArticle(block.articleId)?.title || block.articleId,
         },
       };
+    case 'portrait':
+    case 'useful':
+      return {
+        id,
+        article: {
+          id: block.articleId,
+          title: lookupRubric(block.articleId)?.title || block.articleId,
+        },
+        ...rubricEditProps(block.articleId),
+        ...(block.type === 'useful' ? { cta: block.cta } : {}),
+      };
+    case 'shortNews':
+      return {
+        id,
+        title: block.title,
+        items: block.items.map(item => ({
+          articleId: item.articleId ?? '',
+          hidden: item.hidden === true,
+          emoji: item.emoji,
+          title: item.title,
+          text: fromLines(item.text),
+        })),
+      };
+    case 'weatherLogo':
+      return {
+        id,
+        kind: kindForLogo(block.imageUrl),
+        imageUrl: block.imageUrl,
+        alt: block.alt,
+        href: block.href ?? '',
+        weather: block.weather ?? '',
+        day: block.day ?? '',
+      };
+    case 'greeting':
+      return {
+        id,
+        author: block.author,
+        imageUrl: block.imageUrl ?? '',
+        authorUrl: block.authorUrl ?? '',
+        text: fromLines(block.text),
+      };
+    case 'dailyArticles':
+      return {
+        id,
+        title: block.title,
+        articles: block.articles.map(({ articleId, hidden }) => ({
+          articleId,
+          hidden: hidden === true,
+        })),
+        day: block.day ?? '',
+      };
+    case 'question':
+      return {
+        id,
+        articleId: block.articleId,
+        pollId: block.pollId,
+        url: block.url,
+        imageId: block.imageId ?? '',
+        title: block.title,
+        question: block.question,
+        intro: fromLines(block.intro),
+        answers: block.answers.map(answer => ({ ...answer })),
+        cta: block.cta,
+      };
+    case 'community':
+      return {
+        id,
+        title: block.title,
+        field: block.field,
+        collapsed: block.collapsed === true,
+        boxes: block.boxes.map(box => ({
+          label: box.label,
+          zips: box.zips.join(', '),
+          emoji: box.emoji,
+          title: box.title,
+          text: fromLines(box.text),
+          gemeinde: box.gemeinde ?? '',
+          sources: box.sources?.map(source => ({ ...source })) ?? [],
+        })),
+      };
+    case 'questionResult':
+      return {
+        id,
+        title: block.title,
+        imageUrl: block.imageUrl ?? '',
+        imageWidth: block.imageWidth,
+        imageHeight: block.imageHeight,
+        alt: block.alt,
+        url: block.url ?? '',
+        text: fromLines(block.text),
+        date: block.date ?? '',
+      };
+    case 'ad':
+      return { id, ...adProps(block) };
   }
+}
+
+/** An ad's fields as Puck holds them, also for a booking just loaded. */
+export function adProps(ad: AdContent): Props {
+  return {
+    bookingId: ad.bookingId ?? '',
+    version: ad.version ?? '',
+    day: ad.day ?? '',
+    label: ad.label,
+    sponsor: ad.sponsor,
+    background: ad.background ?? '',
+    imageUrl: ad.imageUrl ?? '',
+    imageWidth: ad.imageWidth,
+    imageHeight: ad.imageHeight,
+    imageSizedFor: ad.imageWidth && ad.imageHeight ? (ad.imageUrl ?? '') : '',
+    alt: ad.alt,
+    credit: ad.credit,
+    href: ad.href ?? '',
+    title: ad.title,
+    text: fromLines(ad.text),
+    linkLabel: ad.link?.label ?? '',
+    linkHref: ad.link?.href ?? '',
+    notice: ad.notice ?? '',
+  };
+}
+
+/**
+ * A tint as the server takes it (`#rrggbb`); a typed «a9eea7» gets its «#»,
+ * anything else falls back to the default rather than refusing the save.
+ */
+function toColor(value: unknown): string | undefined {
+  const color = str(value).trim();
+
+  return /^#?[0-9a-fA-F]{6}$/.test(color) ?
+      `#${color.replace(/^#/, '')}`
+    : undefined;
 }
 
 /**

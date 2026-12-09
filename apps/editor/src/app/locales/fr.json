@@ -6414,7 +6414,13 @@
           "label": "Bouton",
           "text": "Libellé"
         },
+        "community": {
+          "label": "Nouvelles des communes"
+        },
         "condition": "Contenu dynamique (facultatif)",
+        "dailyArticles": {
+          "label": "Articles Bajour du jour"
+        },
         "divider": {
           "label": "Séparateur"
         },
@@ -6423,6 +6429,9 @@
           "legal": "Mentions obligatoires (lien de désinscription et adresse)",
           "lines": "Mentions légales : texte",
           "title": "Mentions légales : titre"
+        },
+        "greeting": {
+          "label": "Salutation"
         },
         "gutter": {
           "article": "Article ({{size}})",
@@ -6453,10 +6462,24 @@
           "linkLabel": "Texte du lien (facultatif)",
           "title": "Titre"
         },
+        "portrait": {
+          "label": "Basler*in des Tages",
+          "name": "Nom",
+          "preTitle": "Phrase (Basler*in des Tages ist …, weil …)"
+        },
         "preheader": "Texte d’aperçu (affiché à côté de l’objet)",
+        "question": {
+          "label": "Question du jour"
+        },
+        "questionResult": {
+          "label": "Question du jour : résultat"
+        },
         "rubric": {
           "label": "Barre de rubrique",
           "name": "Rubrique"
+        },
+        "shortNews": {
+          "label": "Brèves"
         },
         "teaser": {
           "allTags": "Tous les tags",
@@ -6472,13 +6495,65 @@
         "text": {
           "body": "Texte",
           "label": "Bloc de texte"
+        },
+        "useful": {
+          "label": "Das Nützliche zum Schluss",
+          "title": "Titre de l’article (site web)",
+          "caption": "Légende",
+          "cta": "Texte du bouton"
+        },
+        "weatherLogo": {
+          "label": "Logo météo"
+        },
+        "ad": {
+          "label": "Annonce"
         }
       },
       "categories": {
         "articles": "Articles",
         "content": "Contenu",
         "footer": "Pied de page",
-        "header": "En-tête"
+        "header": "En-tête",
+        "briefing": "Basel Briefing"
+      },
+      "community": {
+        "heading": "Titre",
+        "view": "Affichage dans l’éditeur",
+        "expanded": "Déplié",
+        "collapsed": "Replié",
+        "boxes": "Communes",
+        "label": "Commune",
+        "zips": "Codes postaux (séparés par des virgules)",
+        "title": "Accroche en gras",
+        "text": "Texte",
+        "unnamed": "Nouvelle commune",
+        "emptyBox": "vide, non envoyée",
+        "field": "Champ de fusion Mailchimp du code postal",
+        "local": "Les modifications ne valent que pour la newsletter. Chaque encadré n’est envoyé qu’aux abonné·e·s ayant l’un de ses codes postaux.",
+        "suggest": "Charger les suggestions",
+        "noApi": "L’API du Dorfkönig n’est pas encore connectée (adresse manquante).",
+        "bar": "Nouvelles des communes",
+        "barCount": "{{count}} encadrés sur {{total}} avec texte · selon {{field}}",
+        "collapsedNote": "replié, envoyé quand même",
+        "expand": "Déplier",
+        "collapse": "Replier",
+        "boxFor": "{{label}} · seulement pour {{field}} {{zips}}",
+        "empty": "Aucun encadré de commune avec texte et code postal.",
+        "suggested_one": "{{count}} commune reprise du Dorfkönig (écrit le {{day}}, pour l’édition du {{issue}}).",
+        "suggested_other": "{{count}} communes reprises du Dorfkönig (écrit le {{day}}, pour l’édition du {{issue}}).",
+        "otherIssue_one": "{{count}} commune reprise, mais les textes sont pour l’édition du {{issue}} (écrit le {{day}}), pas celle du {{expected}}.",
+        "otherIssue_other": "{{count}} communes reprises, mais les textes sont pour l’édition du {{issue}} (écrit le {{day}}), pas celle du {{expected}}.",
+        "noTexts": "Le Dorfkönig n’a pas encore de textes.",
+        "overwriteQuestion_one": "L’encadré {{boxes}} a déjà un autre texte. L’écraser avec la proposition ?",
+        "overwriteQuestion_other": "Les encadrés {{boxes}} ont déjà d’autres textes. Les écraser avec les propositions ?",
+        "overwrite": "Écraser",
+        "keep": "Garder",
+        "reports_one": "{{count}} message",
+        "reports_other": "{{count}} messages",
+        "reportStatus_one": "{{count}} {{status}}",
+        "reportStatus_other": "{{count}} {{status}}",
+        "fromDorfkoenig": "Dorfkönig : {{reports}}",
+        "noZips": "pas de code postal, pas envoyé"
       },
       "condition": {
         "always": "Toujours afficher (aucune condition)",
@@ -6492,6 +6567,39 @@
         "stored": "Enregistré dans le document",
         "value": "Valeur",
         "operator": "Comparaison"
+      },
+      "daily": {
+        "heading": "Titre",
+        "window": "Articles publiés et planifiés du {{from}} au {{to}} (envoi de la newsletter). Les rubriques du Briefing sont décochées ; les articles décochés restent dans la liste, mais ne sont pas envoyés.",
+        "list_one": "Articles de la liste, {{count}} sélectionné",
+        "list_other": "Articles de la liste, {{count}} sélectionnés",
+        "include": "Afficher «{{title}}» dans la newsletter",
+        "notLoaded": "Article non chargé ({{id}})",
+        "pending": "Planifié pour {{at}}",
+        "published": "Publié {{at}}",
+        "ownRubric": "Rubrique «{{rubric}}»",
+        "late": "N'est mis en ligne qu'après la newsletter ({{issue}}) : le lien serait encore mort à l'envoi.",
+        "up": "Monter",
+        "down": "Descendre",
+        "remove": "Retirer de la liste",
+        "none": "Pas encore d'articles dans la liste.",
+        "reload": "Recharger",
+        "rebuild": "Reconstruire la liste pour cette édition",
+        "loaded_one": "{{count}} nouvel article ajouté.",
+        "loaded_other": "{{count}} nouveaux articles ajoutés.",
+        "rebuilt_one": "Liste reconstruite pour l'édition du {{day}} : {{count}} article.",
+        "rebuilt_other": "Liste reconstruite pour l'édition du {{day}} : {{count}} articles.",
+        "stale": "Cette liste est pour l'édition du {{day}}, pas pour celle du {{issue}}. À droite, «Reconstruire la liste pour cette édition».",
+        "add": "Ajouter un autre article",
+        "loading": "Chargement des articles …",
+        "noMatch": "Aucun article correspondant",
+        "notLive": "Cet article n'est ni publié ni planifié et ne peut pas entrer dans la newsletter.",
+        "allHidden": "Tous les articles sont décochés : le bloc n'est pas envoyé. Sélectionnez des articles à droite.",
+        "empty": "Pas encore d'articles depuis le {{from}}. À droite, «Recharger» dès que des articles sont publiés ou planifiés.",
+        "lateCanvas_one": "N'est mis en ligne qu'après la newsletter : {{titles}}",
+        "lateCanvas_other": "{{count}} articles ne sont mis en ligne qu'après la newsletter : {{titles}}",
+        "hiddenCanvas_one": "{{count}} article décoché (visible uniquement dans l'éditeur)",
+        "hiddenCanvas_other": "{{count}} articles décochés (visibles uniquement dans l'éditeur)"
       },
       "editor": {
         "back": "Retour à l’aperçu général",
@@ -6510,6 +6618,16 @@
         "saving": "Enregistrement …",
         "unknownBlock": "Bloc inconnu : {{type}}",
         "updatedAt": "Campagne mise à jour à {{time}}."
+      },
+      "greeting": {
+        "author": "Auteur·ice",
+        "text": "Texte à côté de la photo",
+        "imageUrl": "Photo (URL)",
+        "authorUrl": "Page d’auteur (URL)",
+        "reload": "Charger depuis le planning",
+        "loaded": "{{name}} repris du planning.",
+        "noDuty": "Personne n’est au planning pour {{day}}.",
+        "notConnected": "Le planning n’est pas encore connecté : choisir l’auteur·ice dans la liste."
       },
       "list": {
         "actions": "Actions",
@@ -6548,6 +6666,35 @@
         "searchTag": "Rechercher une balise …",
         "linkUrl": "URL du lien"
       },
+      "question": {
+        "heading": "Titre",
+        "image": "Image de l’article (avec lien)",
+        "question": "Question (avec une image, son texte alternatif)",
+        "intro": "De quoi il s’agit",
+        "answers": "Réponses (liens en un clic)",
+        "answer": "Réponse",
+        "cta": "Texte du bouton",
+        "none": "Aucune nouvelle question du jour depuis 6 h.",
+        "local": "Les modifications ne valent que pour la newsletter ; la question et les réponses de l’article restent inchangées.",
+        "reload": "Recharger la question du jour"
+      },
+      "questionResult": {
+        "date": "Date de l’édition (AAAA-MM-JJ)",
+        "heading": "Titre (facultatif)",
+        "text": "Texte",
+        "local": "Résultat de Sokrates pour l’édition du {{day}}. Les modifications ne valent que pour la newsletter. L’encadré ne va qu’aux lecteurs et lectrices qui ont participé à la question.",
+        "question": "Question : « {{question}} »",
+        "reload": "Charger depuis Sokrates",
+        "none": "Sokrates n’a pas de résultat pour l’édition du {{day}} (pas encore écrit, pas de question ou jour férié).",
+        "loaded": "Résultat chargé : « {{question}} »",
+        "noSlug": "Chargé, mais sans lien d'article : saisissez le slug dans la condition ci-dessous («FDT est <slug>»), sinon l'encadré n'est pas envoyé.",
+        "blocked": "Sokrates est injoignable : Cloudflare Access demande une connexion. L’exception pour /api/rueckfuehrung manque ; merci de prévenir Jolanda.",
+        "empty": "Pas encore de résultat pour l’édition du {{day}}. Utilisez « Charger depuis Sokrates » à droite dès qu’il existe (la veille, dès 16 h 10 environ).",
+        "onlyFor": "Seulement pour les lecteurs avec {{field}} = {{slug}} · édition du {{day}}",
+        "noSlugCanvas": "Sans condition, l'encadré n'est pas envoyé : il irait à tout le monde. Définissez «{{field}} est <slug de l'article>» ci-dessous.",
+        "failed": "Sokrates a signalé une erreur au chargement. Essayez « Charger depuis Sokrates » à droite ; si cela persiste, signalez-le dans #frage-des-tages.",
+        "otherDay": "Ce résultat est pour l’édition du {{day}}, pas celle du {{today}}. « Charger depuis Sokrates » à droite charge l’actuel."
+      },
       "report": {
         "clipped": "Gmail tronque ce numéro et cache la fin — mentions légales, lien de désinscription et adresse — derrière «Message tronqué».",
         "heading": "Vérification",
@@ -6567,10 +6714,100 @@
         "warnings_one": "{{count}} remarque",
         "warnings_other": "{{count}} remarques"
       },
+      "rubric": {
+        "articleField": "Article",
+        "article": "Article « {{tag}} »",
+        "new": "— Rédiger un nouvel article —",
+        "statusPending": "Planifié · paraît {{at}}",
+        "statusPublished": "Publié {{at}}",
+        "statusDraft": "Brouillon, non planifié",
+        "statusPlaceholder": "Espace réservé : il n’y a pas encore d’article « {{tag}} ». Remplissez les champs et créez-le – il paraît {{at}}.",
+        "openArticle": "Ouvrir dans l’éditeur d’articles",
+        "noPending": "Aucun article « {{tag}} » planifié.",
+        "unsaved": "Modifications non enregistrées – pas encore dans l’article.",
+        "save": "Enregistrer dans l’article",
+        "create": "Créer l’article (planifié, {{at}})",
+        "discard": "Annuler les modifications",
+        "saved": "Enregistré dans l’article. Paraît {{at}}.",
+        "created": "Article créé et planifié : paraît {{at}}.",
+        "body": "Texte",
+        "image": "Image (remplacer, téléverser ou modifier la source)",
+        "empty": "Aucun article « {{tag}} » planifié. Saisissez nom, image et texte à droite puis « Créer l’article » – il paraît {{at}}.",
+        "unsavedCanvas": "Aperçu avec des modifications non enregistrées. La newsletter reprend ce qui est enregistré dans l’article.",
+        "placeholderCanvas": "Espace réservé « {{tag}} » : pas encore d’article. Enregistré avec la newsletter seulement une fois l’article créé (paraît {{at}})."
+      },
       "settings": {
         "heading": "Paramètres",
         "title": "Titre",
         "titleHint": "Sert aussi d’objet au brouillon Mailchimp. Pris en compte à l’enregistrement."
+      },
+      "shortNews": {
+        "heading": "Titre",
+        "items": "Brèves (glisser pour réordonner)",
+        "visibility": "Dans la newsletter",
+        "shown": "Afficher",
+        "hiddenOption": "Masquée",
+        "emoji": "Emoji",
+        "title": "Accroche en gras",
+        "text": "Texte",
+        "untitled": "Nouvelle brève",
+        "local": "newsletter seulement",
+        "reload": "Charger les nouvelles brèves depuis 6 h",
+        "loaded": "Ajoutées : {{count}}",
+        "unsaved": "Les brèves écrites dans la newsletter peuvent être enregistrées comme articles (planifiés, en ligne {{at}}). Les modifications ici n’atteignent jamais les articles existants.",
+        "publish": "Enregistrer « {{title}} » comme brève",
+        "created": "« {{title}} » enregistrée, paraît {{at}}.",
+        "empty": "Aucune brève depuis 6 h. Écrivez-en une à droite ou rechargez.",
+        "hidden": "Masquées et absentes de la newsletter : {{count}}"
+      },
+      "weather": {
+        "kind": "Logo",
+        "kinds": {
+          "sonne": "Soleil",
+          "sonneWolken": "Soleil et nuages",
+          "wolken": "Nuages",
+          "regen": "Pluie",
+          "schnee": "Neige",
+          "gewitter": "Orage"
+        },
+        "alt": "Texte alternatif",
+        "href": "Lien",
+        "forecast": "Prévision pour {{day}} : {{weather}}",
+        "noForecast": "Aucune prévision chargée : le logo a été choisi à la main.",
+        "loaded": "Prévision pour {{day}} chargée.",
+        "none": "MétéoSuisse n’a pas encore de prévision pour {{day}}.",
+        "reload": "Recharger la prévision",
+        "source": "Source : MétéoSuisse, prévision locale Bâle (CC BY 4.0)",
+        "noImage": "Aucun logo météo choisi."
+      },
+      "ad": {
+        "label": "Mention (en gras, p. ex. «Anzeige»)",
+        "sponsor": "Présenté par",
+        "imageUrl": "URL de l’image",
+        "alt": "Texte alternatif de l’image",
+        "credit": "Crédit photo (p. ex. «Bild: zVg»)",
+        "href": "Lien de l’image",
+        "title": "Titre",
+        "text": "Texte",
+        "linkLabel": "Appel à l’action (après «👉»)",
+        "linkHref": "Lien de l’appel à l’action",
+        "background": "Couleur de fond (p. ex. #A9EEA7, vide = par défaut)",
+        "booking": "Réservée pour {{day}} · réservation {{booking}}, version {{version}}. Les corrections ici ne valent que pour la newsletter.",
+        "byHand": "Pas issue de l’API publicitaire : remplie à la main, ou emplacement libre.",
+        "load": "Charger les annonces du {{day}}",
+        "notConfigured": "Aucune API publicitaire configurée : veuillez remplir les annonces à la main.",
+        "copyImage": "Copier l’image vers Mailchimp",
+        "imageCopied": "L’image se trouve maintenant dans le gestionnaire de fichiers Mailchimp.",
+        "loaded_one": "{{count}} annonce pour le {{day}} : {{added}} nouvelle(s), {{replaced}} remplacée(s), {{kept}} inchangée(s), {{removed}} emplacement(s) retiré(s).",
+        "loaded_other": "{{count}} annonces pour le {{day}} : {{added}} nouvelle(s), {{replaced}} remplacée(s), {{kept}} inchangée(s), {{removed}} emplacement(s) retiré(s).",
+        "noneBooked": "Aucune annonce réservée pour le {{day}}. {{removed}} emplacement(s) retiré(s).",
+        "replacesHandmade_one": "Le chargement remplace ou retire {{count}} annonce remplie à la main.",
+        "replacesHandmade_other": "Le chargement remplace ou retire {{count}} annonces remplies à la main.",
+        "keep": "Annuler",
+        "replace": "Charger quand même",
+        "failed": "Annonces non chargées : {{reason}} Les annonces peuvent être remplies à la main.",
+        "empty": "Emplacement publicitaire libre, non envoyé. Utilisez «Charger les annonces» dans le panneau de droite ou remplissez-le à la main.",
+        "notInMailchimp": "L’image n’est pas dans Mailchimp et bloquerait la publication : utilisez «Copier l’image vers Mailchimp» dans le panneau."
       }
     }
   }

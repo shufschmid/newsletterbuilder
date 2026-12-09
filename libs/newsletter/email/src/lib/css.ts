@@ -24,6 +24,8 @@ export const EMAIL_CSS = `
     .nl-container { width: 100% !important; max-width: 100% !important; }
     /* The 4/8 teaser split collapses to two stacked rows. */
     .nl-col { display: block !important; width: 100% !important; padding-left: 0 !important; }
+    /* The day's article cards: one a row, without the gap between two. */
+    .nl-card { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; }
     .nl-pad { padding-left: 16px !important; padding-right: 16px !important; }
     .nl-image { width: 100% !important; max-width: 100% !important; height: auto !important; }
   }

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { renderBlock } from './blocks';
+import { likeUrl, portraitHeading, renderBlock } from './blocks';
 import { newIssueDocument } from './new-issue';
 import type { NewsletterDocument } from './document';
 import { renderParagraphs } from './inline';
@@ -194,5 +194,168 @@ describe('report', () => {
     expect(documentText(document).split('\n')).toEqual(
       expect.arrayContaining(['Vorschau', 'ee', '*|UNSUB|*'])
     );
+  });
+});
+
+describe('the «Basler*in des Tages» card', () => {
+  const teaser = {
+    title: 'Rita Rossi',
+    lead: 'sie mit 80 Jahren zeigt, dass man nie zu alt ist.',
+    url: 'https://bajour.ch/a/rita-rossi',
+    imageUrl: 'https://media.example.com/rita?format=jpeg',
+    imageSource: 'Screenshot Instagram',
+  };
+  const html = renderToStaticMarkup(
+    <>
+      {renderBlock(
+        { type: 'portrait', articleId: 'rita', teaser, gutter: 'article' },
+        0
+      )}
+    </>
+  );
+
+  it('draws it in the Basel Briefing look', () => {
+    expect(html).toContain('background-color:#FEDDD2');
+    expect(html).toContain('border-radius:9%');
+    expect(html).toContain('(Quelle: Screenshot Instagram)');
+    expect(html).toContain('Basler*in des Tages ist Rita Rossi, weil …');
+    expect(html).toContain(teaser.lead);
+  });
+
+  it('links the image and «gefällt mir» to the article', () => {
+    expect(html).toContain('href="https://bajour.ch/a/rita-rossi"');
+    expect(html).toContain(
+      'href="https://bajour.ch/a/rita-rossi?userAction=like"'
+    );
+    // `<img` only: React also hoists a preload link, which `renderNewsletter`
+    // strips from the real mail.
+    expect(
+      html.match(/<img[^>]*4e8a9c93-8e3a-74f5-f72f-a2ba670eeecf\.gif/g)
+    ).toHaveLength(2);
+  });
+
+  it('keeps a title that already names the rubric', () => {
+    expect(portraitHeading('Basler*in des Tages: Rita Rossi')).toBe(
+      'Basler*in des Tages: Rita Rossi'
+    );
+    expect(likeUrl('https://bajour.ch/a/x?ref=nl')).toBe(
+      'https://bajour.ch/a/x?ref=nl&userAction=like'
+    );
+  });
+
+  it('leaves out the image row when the article has no image', () => {
+    const imageless = renderToStaticMarkup(
+      <>
+        {renderBlock(
+          {
+            type: 'portrait',
+            articleId: 'rita',
+            teaser: { ...teaser, imageUrl: undefined },
+          },
+          0
+        )}
+      </>
+    );
+
+    expect(imageless).not.toContain('padding:18px 18px 0 18px');
+    expect(imageless).toContain('padding-top:18px');
+    expect(imageless).toContain('Basler*in des Tages ist Rita Rossi');
+  });
+
+  it('says so when the article could not be loaded', () => {
+    expect(
+      renderToStaticMarkup(
+        <>{renderBlock({ type: 'portrait', articleId: 'gone' }, 0)}</>
+      )
+    ).toContain('Artikel konnte nicht geladen werden (gone)');
+  });
+
+  describe('from the article blocks', () => {
+    const fromBlocks = renderToStaticMarkup(
+      <>
+        {renderBlock(
+          {
+            type: 'portrait',
+            articleId: 'lakis',
+            teaser: {
+              kicker: 'Basler*in des Tages ist Lakis Sgouridis, weil...',
+              title: 'Lakis Sgouridis',
+              lead: 'Der Lead wird nicht gezeigt.',
+              url: 'https://bajour.ch/a/lakis',
+              imageUrl: 'https://media.example.com/lakis?format=jpeg',
+              body: [
+                {
+                  runs: [
+                    { text: 'er mit «' },
+                    {
+                      text: 'Saint or Sinner',
+                      href: 'https://bajour.ch/a/trump',
+                    },
+                    { text: '» ', bold: true },
+                    { text: 'auffällt.', italic: true },
+                  ],
+                },
+                { runs: [{ text: 'Zweiter Absatz.' }] },
+                { runs: [{ text: 'Punkt' }], marker: '• ' },
+                { runs: [{ text: 'nicht aufgelöst', href: '/a/relativ' }] },
+              ],
+            },
+          },
+          0
+        )}
+      </>
+    );
+
+    it('heads the card with the kicker as written', () => {
+      expect(fromBlocks).toContain(
+        'Basler*in des Tages ist Lakis Sgouridis, weil...'
+      );
+      expect(fromBlocks).not.toContain('weil …');
+    });
+
+    it('draws the text instead of the lead, links in the card pink', () => {
+      expect(fromBlocks).not.toContain('Der Lead wird nicht gezeigt.');
+      expect(fromBlocks).toMatch(
+        /<a href="https:\/\/bajour\.ch\/a\/trump"[^>]*color:#ff0d63[^>]*>Saint or Sinner<\/a>/
+      );
+      expect(fromBlocks).toContain('<strong>» </strong>');
+      expect(fromBlocks).toContain('<em>auffällt.</em>');
+      expect(fromBlocks).toContain('Zweiter Absatz.');
+      expect(fromBlocks).toContain('• Punkt');
+    });
+
+    it('never links what is not an absolute, harmless address', () => {
+      expect(fromBlocks).not.toContain('href="/a/relativ"');
+      expect(fromBlocks).toContain('nicht aufgelöst');
+    });
+
+    it('spaces the paragraphs apart, the first one flush', () => {
+      expect(fromBlocks).toMatch(/margin-top:0[^>]*>er mit «/);
+      expect(fromBlocks).toMatch(/margin-top:9px[^>]*>Zweiter Absatz\./);
+    });
+
+    it('puts the photo above the headline', () => {
+      expect(fromBlocks.indexOf('lakis?format=jpeg')).toBeGreaterThan(-1);
+      expect(fromBlocks.indexOf('lakis?format=jpeg')).toBeLessThan(
+        fromBlocks.indexOf('Basler*in des Tages ist Lakis')
+      );
+    });
+
+    it('picks the heading from the kicker, then the title, then builds it', () => {
+      expect(
+        portraitHeading('Rita Rossi', 'Basler*in des Tages ist Rita, weil')
+      ).toBe('Basler*in des Tages ist Rita, weil');
+      expect(portraitHeading('Rita Rossi', 'Kultur')).toBe(
+        'Basler*in des Tages ist Rita Rossi, weil …'
+      );
+    });
+
+    it('passes over a kicker that is only the rubric name', () => {
+      for (const kicker of ['Basler*in des Tages', 'basler*in des tages:']) {
+        expect(portraitHeading('Rita Rossi', kicker)).toBe(
+          'Basler*in des Tages ist Rita Rossi, weil …'
+        );
+      }
+    });
   });
 });

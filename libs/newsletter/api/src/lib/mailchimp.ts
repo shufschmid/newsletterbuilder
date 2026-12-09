@@ -336,3 +336,91 @@ export async function findReusableDraft(
     throw cause;
   }
 }
+
+/** A picture in Mailchimp's file manager (`/file-manager/files`). */
+export interface StoredFile {
+  name: string;
+  url: string;
+  width?: number;
+  height?: number;
+}
+
+interface FileResponse {
+  name: string;
+  full_size_url: string;
+  width?: number;
+  height?: number;
+}
+
+const storedFile = (file: FileResponse): StoredFile => ({
+  name: file.name,
+  url: file.full_size_url,
+  width: file.width || undefined,
+  height: file.height || undefined,
+});
+
+/** The file manager folder called `name`, made if there is none. */
+export async function ensureFileFolder(
+  apiKey: string,
+  name: string
+): Promise<number> {
+  const { folders } = await call<{ folders: { id: number; name: string }[] }>(
+    apiKey,
+    'GET',
+    '/file-manager/folders?count=1000&fields=folders.id,folders.name'
+  );
+  const found = folders.find(folder => folder.name === name);
+
+  if (found) {
+    return found.id;
+  }
+
+  const created = await call<{ id: number }>(
+    apiKey,
+    'POST',
+    '/file-manager/folders',
+    { name }
+  );
+
+  return created.id;
+}
+
+/**
+ * The newest file in the folder with this exact name, so the same picture is
+ * not uploaded again every time the ads are loaded.
+ */
+export async function findStoredFile(
+  apiKey: string,
+  folderId: number,
+  name: string
+): Promise<StoredFile | undefined> {
+  const { files } = await call<{
+    files: (FileResponse & { folder_id: number })[];
+  }>(
+    apiKey,
+    'GET',
+    '/file-manager/files?type=image&count=1000&sort_field=added_date&sort_dir=DESC' +
+      '&fields=files.name,files.full_size_url,files.width,files.height,files.folder_id'
+  );
+  const found = files.find(
+    file => file.folder_id === folderId && file.name === name
+  );
+
+  return found ? storedFile(found) : undefined;
+}
+
+/** Uploads a picture (base64) into the folder. */
+export async function uploadFile(
+  apiKey: string,
+  folderId: number,
+  name: string,
+  base64: string
+): Promise<StoredFile> {
+  return storedFile(
+    await call<FileResponse>(apiKey, 'POST', '/file-manager/files', {
+      folder_id: folderId,
+      name,
+      file_data: base64,
+    })
+  );
+}

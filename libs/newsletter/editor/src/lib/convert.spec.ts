@@ -1,6 +1,11 @@
 import type { NewsletterDocument } from '@wepublish/newsletter/email';
-import { rememberArticles } from './articles';
+import { lookupPortrait, rememberArticles } from './articles';
 import { fromPuckData, toBlock, toPuckData } from './convert';
+
+vi.mock('./articles', async importOriginal => ({
+  ...(await importOriginal<typeof import('./articles')>()),
+  lookupPortrait: vi.fn(() => undefined),
+}));
 
 const document: NewsletterDocument = {
   preheader: 'Vorschau',
@@ -12,6 +17,7 @@ const document: NewsletterDocument = {
       href: 'https://example.com/',
     },
     { type: 'teaser', variant: 'big', articleId: 'article-1' },
+    { type: 'portrait', articleId: 'article-1' },
     {
       type: 'panel',
       title: 'Gewusst?',
@@ -66,7 +72,7 @@ describe('convert', () => {
     const data = toPuckData(document);
 
     expect(data.content[0].props).toMatchObject({ imageId: 'logo' });
-    expect(data.content[2].props).toMatchObject({ imageId: 'cover' });
+    expect(data.content[3].props).toMatchObject({ imageId: 'cover' });
   });
 
   it('names a teaser by its headline, from the article cache', () => {
@@ -86,6 +92,36 @@ describe('convert', () => {
     expect(
       toBlock('teaser', { variant: 'big', article: undefined })
     ).toBeUndefined();
+  });
+
+  it('names a «Basler*in des Tages» card by its article and drops one without', () => {
+    expect(toPuckData(document).content[2].props).toMatchObject({
+      article: { id: 'article-1', title: 'Solar im Winter' },
+    });
+    expect(toBlock('portrait', { article: undefined })).toBeUndefined();
+  });
+
+  it('marks a card whose blocks are loaded, so opening it is no edit, and never saves the mark', () => {
+    expect(toPuckData(document).content[2].props).not.toHaveProperty(
+      'blocksFor'
+    );
+
+    vi.mocked(lookupPortrait).mockReturnValue({
+      body: [],
+      imageUrl: null,
+      imageSource: null,
+    });
+
+    const data = toPuckData(document);
+
+    expect(data.content[2].props).toMatchObject({ blocksFor: 'article-1' });
+    expect(fromPuckData(data).blocks[2]).toMatchObject({
+      type: 'portrait',
+      articleId: 'article-1',
+    });
+    expect(fromPuckData(data).blocks[2]).not.toHaveProperty('blocksFor');
+
+    vi.mocked(lookupPortrait).mockReturnValue(undefined);
   });
 
   it('leaves an image block without an image empty rather than dropping it', () => {

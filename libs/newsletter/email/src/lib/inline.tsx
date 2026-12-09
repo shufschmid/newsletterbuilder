@@ -48,6 +48,8 @@ export const inlineMarkup = () =>
 /** The footer inverts the palette, so the link colour cannot be a constant. */
 export interface ProseOptions {
   linkColor?: string;
+  /** Space above the first paragraph; none by default. */
+  firstMarginTop?: string;
 }
 
 /**
@@ -205,7 +207,10 @@ export function renderParagraphs(
         key={`p-${index}`}
         style={{
           ...style,
-          marginTop: out.length === 0 ? 0 : theme.space.block,
+          marginTop:
+            out.length === 0 ?
+              (options.firstMarginTop ?? 0)
+            : theme.space.block,
           marginBottom: 0,
         }}
       >

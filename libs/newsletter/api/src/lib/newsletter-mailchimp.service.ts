@@ -7,14 +7,21 @@ import {
   CreatedCampaign,
   createDraftCampaign,
   editUrlFor,
+  ensureFileFolder,
   fetchAudience,
   fetchInterestCategories,
   fetchMergeFields,
   findReusableDraft,
+  findStoredFile,
   MailchimpError,
   setCampaignHtml,
+  StoredFile,
   updateDraftCampaign,
+  uploadFile,
 } from './mailchimp';
+
+/** Where the ads' pictures go in Mailchimp's file manager. */
+export const AD_IMAGE_FOLDER = 'Newsletter-Anzeigen';
 
 interface MailchimpConfig {
   apiKey: string;
@@ -162,5 +169,40 @@ export class NewsletterMailchimpService {
         error: cause instanceof Error ? cause.message : String(cause),
       };
     }
+  }
+
+  private folder?: { apiKey: string; id: Promise<number> };
+
+  /** The folder's id, looked up (or made) once per key and process. */
+  private adFolder(apiKey: string): Promise<number> {
+    if (this.folder?.apiKey !== apiKey) {
+      const id = ensureFileFolder(apiKey, AD_IMAGE_FOLDER);
+
+      this.folder = { apiKey, id };
+      // A failed lookup is asked again next time.
+      id.catch(() => {
+        if (this.folder?.id === id) {
+          this.folder = undefined;
+        }
+      });
+    }
+
+    return this.folder.id;
+  }
+
+  /**
+   * A picture stored in Mailchimp's file manager, in `AD_IMAGE_FOLDER`. A
+   * file of the same name already there is reused: names are derived from
+   * the picture's bytes, so loading the ads again uploads nothing new.
+   */
+  async storeImage(name: string, bytes: Buffer): Promise<StoredFile> {
+    const { apiKey } = await this.requireConfig();
+    const folderId = await this.adFolder(apiKey);
+    const existing = await findStoredFile(apiKey, folderId, name);
+
+    return (
+      existing ??
+      (await uploadFile(apiKey, folderId, name, bytes.toString('base64')))
+    );
   }
 }

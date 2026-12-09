@@ -28,6 +28,8 @@ import {
 } from '@react-email/components';
 import { Fragment } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import type { BodyParagraph, BodyRun } from './article-body';
+import { isMailHref } from './article-body';
 import type { MergeCondition } from './merge-tags';
 import { conditionTags } from './merge-tags';
 import { linkStyle, renderLines, renderParagraphs } from './inline';
@@ -70,6 +72,152 @@ export type NewsletterBlock = {
       /** Filled by `resolveTeasers` before rendering; never stored. */
       teaser?: Teaser;
     }
+  /**
+   * The «Basler*in des Tages» card. Stores an article id like a teaser and is
+   * resolved the same way; the editor fills the id with the newest article
+   * tagged `theme.portrait.tag` when the block is dragged in.
+   */
+  | {
+      type: 'portrait';
+      articleId: string;
+      /** Filled by `resolveTeasers` before rendering; never stored. */
+      teaser?: Teaser;
+    }
+  /**
+   * «PS: Das Nützliche zum Schluss». Like the portrait card it stores only the
+   * article and reads heading, photo, caption and text from it; the button's
+   * label is the newsletter's own words, so it is stored here.
+   */
+  | {
+      type: 'useful';
+      articleId: string;
+      cta: string;
+      /** Filled by `resolveTeasers` before rendering; never stored. */
+      teaser?: Teaser;
+    }
+  /**
+   * «Die Kurz-News». Unlike the teasers this keeps its own *copy* of every
+   * item: the newsletter shortens and rewords Kurz-News that stay as they are
+   * on the website, so an edit here must never reach the article. Order is
+   * the array's order; a hidden item stays in the list but not in the mail.
+   */
+  | { type: 'shortNews'; title: string; items: NewsItem[] }
+  /**
+   * The «Frage des Tages», copied from its article and poll so the wording can
+   * be adapted for the mail without touching either. The answer ids are kept
+   * for the one-click links (`voteUrl`).
+   */
+  | {
+      type: 'question';
+      articleId: string;
+      pollId: string;
+      /** The article the vote links open, where the website casts the vote. */
+      url: string;
+      /**
+       * The article's own image, the question as a graphic. Shown linked to
+       * the article in place of the question line, which is then its alt text.
+       */
+      imageId?: string;
+      /** Filled by `resolveImages` before rendering; never stored. */
+      imageUrl?: string;
+      title: string;
+      question: string;
+      intro: string[];
+      answers: QuestionAnswer[];
+      cta: string;
+    }
+  /**
+   * The Gemeinde boxes: each box goes only to subscribers whose postcode
+   * merge field (`field`) holds one of its `zips`. `collapsed` is the editor's
+   * view of the block and nothing else — a collapsed block is sent in full.
+   */
+  | {
+      type: 'community';
+      title: string;
+      field: string;
+      boxes: CommunityBox[];
+      collapsed?: boolean;
+    }
+  /**
+   * The result of yesterday's «Frage des Tages», as Sokrates writes it: the
+   * chart above a paragraph. A copy, so the paragraph can be reworded for the
+   * mail. Who gets it is the block's own `condition`, filled in as `FDT is
+   * <slug of the question's article>` — Mailchimp records that slug for
+   * everybody who voted. Without a condition it reaches nobody, never
+   * everybody (`questionResultShown`).
+   */
+  | {
+      type: 'questionResult';
+      title: string;
+      /** Sokrates' chart, an absolute PNG URL; absent if it has none. */
+      imageUrl?: string;
+      imageWidth?: number;
+      imageHeight?: number;
+      alt: string;
+      /** The question's article; the chart links to it. */
+      url?: string;
+      /** Prose lines (`inline.tsx` markup). */
+      text: string[];
+      /** The issue the result was written for (`YYYY-MM-DD`), for the editor. */
+      date?: string;
+    }
+  /**
+   * The masthead logo with the weather of the issue's day above the «j». The
+   * editor picks the picture from the forecast; the mail only shows it, so the
+   * forecast is a copy, taken when the issue is put together.
+   */
+  | {
+      type: 'weatherLogo';
+      /** The logo for the day's weather, an absolute URL. */
+      imageUrl: string;
+      /** Says the weather too, for those who see no picture. */
+      alt: string;
+      /** Where the logo leads: the forecast for Basel. */
+      href?: string;
+      /** The weather the logo shows (`WeatherKind`), for the editor. */
+      weather?: string;
+      /** The issue the forecast was for (`YYYY-MM-DD`), for the editor. */
+      day?: string;
+    }
+  /**
+   * The greeting of the author on duty: «Guten Morgen *|FNAME|*», their photo
+   * floated right and linked to their page, and the intro, which the author
+   * writes for the issue. Name, photo and link are a copy, so the mail needs
+   * no lookup.
+   */
+  | {
+      type: 'greeting';
+      /** The author's name; the photo's alt text. */
+      author: string;
+      imageUrl?: string;
+      /** The author's page on the site; the photo links to it. */
+      authorUrl?: string;
+      /** Prose lines (`inline.tsx` markup), one paragraph each. */
+      text: string[];
+    }
+  /**
+   * «Bajour-Artikel des Tages»: what appeared since the last issue or goes
+   * live before this one, as cards two a row. Like a teaser it stores only
+   * the articles' ids, in the author's order, and reads their text from the
+   * CMS. One the author took out stays in the list as hidden, so loading
+   * the day's articles again does not bring it back.
+   */
+  | {
+      type: 'dailyArticles';
+      title: string;
+      articles: DailyArticle[];
+      /** The issue the list was put together for (`YYYY-MM-DD`), for the editor. */
+      day?: string;
+    }
+  /**
+   * An ad. The issue gets one per booking when it is created, in the order
+   * the ad system gives (`ads.ts`), and the author moves them around; one can
+   * also be added and filled in by hand when the ad system is down. A copy,
+   * so a typo can be corrected for the mail: loading again keeps a block whose
+   * booking and version are unchanged. The picture lives in Mailchimp's file
+   * manager. A block with nothing in it is a free place and is not sent.
+   */
+  | ({ type: 'ad' } & AdContent)
   | { type: 'heading'; text: string }
   | { type: 'text'; paragraphs: string[] }
   | {
@@ -114,6 +262,16 @@ export type NewsletterBlock = {
 export const DEFAULT_GUTTER: Record<NewsletterBlock['type'], Gutter> = {
   rubric: 'article',
   teaser: 'article',
+  portrait: 'article',
+  useful: 'article',
+  shortNews: 'article',
+  question: 'article',
+  community: 'article',
+  questionResult: 'article',
+  dailyArticles: 'article',
+  ad: 'article',
+  weatherLogo: 'none',
+  greeting: 'article',
   heading: 'intro',
   text: 'article',
   image: 'article',
@@ -123,6 +281,42 @@ export const DEFAULT_GUTTER: Record<NewsletterBlock['type'], Gutter> = {
   divider: 'article',
   footer: 'intro',
 };
+
+/** What an ad shows; the ad block is this plus its type. */
+export interface AdContent {
+  /** The booking in the ad system; absent for an ad filled in by hand. */
+  bookingId?: string;
+  /** The booking's version, so a reload can tell a changed ad from a kept one. */
+  version?: string;
+  /** The issue the ad was booked for (`YYYY-MM-DD`), for the editor. */
+  day?: string;
+  /** Bold in the top box: «Anzeige», or what the booking calls it. */
+  label: string;
+  /** «- präsentiert von <sponsor> -» under the label; left out when empty. */
+  sponsor: string;
+  /** The boxes' tint (`#rrggbb`); `theme.ad.background` without. */
+  background?: string;
+  /** In Mailchimp's file manager, an absolute https URL. */
+  imageUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  alt: string;
+  /** «Bild: zVg», shown as «(Bild: zVg)» under the picture. */
+  credit: string;
+  /** Where the picture leads. */
+  href?: string;
+  title: string;
+  /** Prose lines (`inline.tsx` markup), one paragraph each. */
+  text: string[];
+  /** The call to action, «👉 Beteilige dich hier!». */
+  link?: { label: string; href: string };
+  /**
+   * For the editor only, never sent: why the place is empty or the picture
+   * missing (a booking the ad system sent in a shape that cannot run, a
+   * picture that could not be copied, the ad system down).
+   */
+  notice?: string;
+}
 
 export interface Teaser {
   /** The source line above the headline, e.g. an institute or a company. */
@@ -137,6 +331,63 @@ export interface Teaser {
   url: string;
   /** Big teasers only; a big teaser without one falls back to the short layout. */
   imageUrl?: string;
+  /** The image's credit, e.g. «Screenshot Instagram». Only the portrait card shows it. */
+  imageSource?: string;
+  /** The article's own text, for the portrait card; it shows the lead without. */
+  body?: BodyParagraph[];
+  /** The photo's caption in the article, for «Das Nützliche zum Schluss». */
+  imageCaption?: string;
+}
+
+/** One card of «Bajour-Artikel des Tages». */
+export interface DailyArticle {
+  articleId: string;
+  /** Kept in the list, left out of the mail. */
+  hidden?: boolean;
+  /** Filled by `resolveTeasers` before rendering; never stored. */
+  teaser?: Teaser;
+}
+
+/** One Kurz-News, as the newsletter tells it. */
+export interface NewsItem {
+  /** The article it was copied from; absent for one written in the issue. */
+  articleId?: string;
+  /** Kept in the list, left out of the mail. */
+  hidden?: boolean;
+  emoji: string;
+  /** The bold lead-in, «Neues Basel Haus eröffnet». */
+  title: string;
+  /** Prose lines (`inline.tsx` markup). */
+  text: string[];
+}
+
+export interface QuestionAnswer {
+  /** The poll answer's id: what the vote link names. */
+  id: string;
+  label: string;
+}
+
+/** One Gemeinde's news, for the subscribers living there. */
+export interface CommunityBox {
+  /** The Gemeinde's name; only the editor shows it. */
+  label: string;
+  /** The postcodes it goes to, matched against the block's merge field. */
+  zips: string[];
+  emoji: string;
+  title: string;
+  /** Prose lines (`inline.tsx` markup), one paragraph each. */
+  text: string[];
+  /** The Gemeinde's Dorfkönig slug, so suggestions find their box. */
+  gemeinde?: string;
+  /** The Dorfkönig reports the text was made from; only the editor shows them. */
+  sources?: CommunitySource[];
+}
+
+/** One Dorfkönig report behind a Gemeinde box, and how the desk judged it. */
+export interface CommunitySource {
+  id: string;
+  /** `verifiziert`, `beanstandet`, `entfernt`, … — a hint, never a filter. */
+  status: string;
 }
 
 /** The chosen gutter as `theme` records it — a CSS length. */
@@ -446,6 +697,1359 @@ function ShortTeaser({ teaser, gutter }: { teaser: Teaser; gutter: Gutter }) {
   return (
     <PaddedBlock gutter={gutter}>
       <TeaserBody teaser={teaser} />
+    </PaddedBlock>
+  );
+}
+
+const namesRubric = (text: string) =>
+  text.toLowerCase().startsWith(theme.portrait.tag.toLowerCase());
+
+/** More than the bare rubric name: the start of the sentence at least. */
+const continuesRubric = (text: string) =>
+  namesRubric(text) &&
+  text.slice(theme.portrait.tag.length).replace(/[\s:.–-]/g, '') !== '';
+
+/**
+ * The card's headline. The Basel Briefing writes «Basler*in des Tages ist Rita
+ * Rossi, weil …» and the text continues the sentence. The portrait articles
+ * carry exactly that sentence as their kicker, so it is used as written; then
+ * a title that already names the rubric; and only then is the sentence built
+ * from the title, which is the person's name. A kicker that is only the
+ * rubric's name says nothing about the person and is passed over.
+ */
+export function portraitHeading(title: string, kicker?: string): string {
+  const fromKicker = kicker?.trim() ?? '';
+  const trimmed = title.trim();
+
+  if (continuesRubric(fromKicker)) {
+    return fromKicker;
+  }
+
+  return namesRubric(trimmed) ? trimmed : (
+      `${theme.portrait.tag} ist ${trimmed}, weil …`
+    );
+}
+
+/** One run of the article's text, with the marks the mail can carry. */
+function BodyText({ run, link }: { run: BodyRun; link: CSSProperties }) {
+  let node: ReactNode = run.text;
+
+  if (run.italic) {
+    node = <em>{node}</em>;
+  }
+
+  if (run.bold) {
+    node = <strong>{node}</strong>;
+  }
+
+  // Checked again here: only an absolute, harmless link reaches the mail,
+  // whoever built the paragraphs.
+  return isMailHref(run.href) ?
+      <Link
+        href={run.href}
+        style={link}
+      >
+        {node}
+      </Link>
+    : <>{node}</>;
+}
+
+/**
+ * The article's paragraphs inside the card. List items are drawn with their
+ * marker (`• `, `2. `) in front rather than as a `<ul>`/`<ol>`: a list would
+ * bring the mail client's own indent and margins into a card whose inset is
+ * fixed.
+ */
+function PortraitBody({
+  paragraphs,
+  style,
+  link,
+  gap = theme.portrait.gap,
+  first = 0,
+}: {
+  paragraphs: BodyParagraph[];
+  style: CSSProperties;
+  link: CSSProperties;
+  /** Between two paragraphs. */
+  gap?: string;
+  /** Above the first one. */
+  first?: string | number;
+}) {
+  return (
+    <>
+      {paragraphs.map((paragraph, index) => (
+        <EmailText
+          key={index}
+          style={{
+            ...style,
+            marginTop: index === 0 ? first : gap,
+            marginBottom: 0,
+          }}
+        >
+          {paragraph.marker ?? null}
+          {paragraph.runs.map((run, at) => (
+            <BodyText
+              key={at}
+              run={run}
+              link={link}
+            />
+          ))}
+        </EmailText>
+      ))}
+    </>
+  );
+}
+
+/** `?userAction=like` is what the website counts as a like. */
+export function likeUrl(url: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}userAction=like`;
+}
+
+function Heart() {
+  const { heart } = theme.portrait;
+
+  return (
+    <Img
+      src={heart.src}
+      alt=""
+      width={heart.width}
+      height={heart.height}
+      style={{
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        width: `${heart.width}px`,
+        height: 'auto',
+        border: 0,
+      }}
+    />
+  );
+}
+
+/**
+ * «Basler*in des Tages», as the regular Basel Briefing draws it: a salmon card
+ * with the rounded portrait on top, the image credit, the headline, the
+ * article's text (its lead when the blocks hold none) and a «gefällt mir» link
+ * between two hearts.
+ *
+ * Two rows of one tinted table rather than one cell: the image row is padded on
+ * three sides only, the text row on all four, and Word drops padding anywhere
+ * but on a `<td>`.
+ */
+function PortraitCard({ teaser, gutter }: { teaser: Teaser; gutter: Gutter }) {
+  const p = theme.portrait;
+  const imageWidth = columnWidth(gutter) - 2 * p.inset;
+  const text: CSSProperties = {
+    marginTop: 0,
+    marginBottom: 0,
+    fontFamily: p.font,
+    fontSize: p.size.body,
+    lineHeight: p.lineHeight,
+    color: p.text,
+  };
+  const link = linkStyle(p.link);
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      {/* No image, no row: an empty padded cell would be a salmon band above
+          the headline, and Word gives an empty cell a line of height too. */}
+      {teaser.imageUrl ?
+        <Row
+          style={{ borderCollapse: 'separate', backgroundColor: p.background }}
+        >
+          <Column
+            style={{ padding: `${p.inset}px ${p.inset}px 0 ${p.inset}px` }}
+          >
+            <Link
+              href={teaser.url}
+              style={{ ...linkStyle(p.link, false), display: 'block' }}
+            >
+              <Img
+                src={teaser.imageUrl}
+                alt={teaser.title}
+                width={imageWidth}
+                className="nl-image"
+                style={{
+                  width: '100%',
+                  maxWidth: `${imageWidth}px`,
+                  height: 'auto',
+                  borderRadius: p.imageRadius,
+                }}
+              />
+            </Link>
+          </Column>
+        </Row>
+      : null}
+      <Row
+        style={{ borderCollapse: 'separate', backgroundColor: p.background }}
+      >
+        <Column
+          style={{
+            padding: p.textPadding,
+            // Without the image row above, the text row opens the card and
+            // takes its top inset.
+            ...(teaser.imageUrl ? {} : { paddingTop: `${p.inset}px` }),
+          }}
+        >
+          {teaser.imageSource ?
+            <EmailHeading
+              as="h4"
+              style={{
+                margin: `0 0 ${p.gap} 0`,
+                fontFamily: p.captionFont,
+                fontSize: p.size.caption,
+                fontStyle: 'italic',
+                fontWeight: 400,
+                lineHeight: p.lineHeight,
+                textAlign: 'center',
+                color: p.text,
+              }}
+            >
+              {`(Quelle: ${teaser.imageSource})`}
+            </EmailHeading>
+          : null}
+          <EmailHeading
+            as="h3"
+            style={{
+              margin: `0 0 ${p.gap} 0`,
+              fontFamily: p.font,
+              fontSize: p.size.heading,
+              fontWeight: 700,
+              lineHeight: p.lineHeight,
+              color: p.text,
+            }}
+          >
+            <Link
+              href={teaser.url}
+              style={linkStyle(p.text, false)}
+            >
+              {portraitHeading(teaser.title, teaser.kicker)}
+            </Link>
+          </EmailHeading>
+          {teaser.body?.length ?
+            <PortraitBody
+              paragraphs={teaser.body}
+              style={text}
+              link={link}
+            />
+          : teaser.lead ?
+            <EmailText style={text}>{teaser.lead}</EmailText>
+          : null}
+          <EmailText style={{ ...text, marginTop: p.gap, textAlign: 'center' }}>
+            <Heart />
+            <Link
+              href={likeUrl(teaser.url)}
+              style={link}
+            >
+              gefällt mir
+            </Link>
+            <Heart />
+          </EmailText>
+        </Column>
+      </Row>
+    </PaddedBlock>
+  );
+}
+
+/* ---------------------------------------------- the Basel Briefing sections */
+
+const briefing = theme.briefing;
+
+/** Georgia 20px/125% `#202020`, both margins written. */
+const briefingText: CSSProperties = {
+  marginTop: 0,
+  marginBottom: 0,
+  fontFamily: briefing.font,
+  fontSize: briefing.size.body,
+  lineHeight: briefing.lineHeight,
+  color: briefing.text,
+};
+
+const briefingLink = linkStyle(briefing.link);
+
+/** Twice the template's text-block gap: what separates two of its sections. */
+const sectionGap = `${2 * Number.parseInt(briefing.gap, 10)}px`;
+
+/**
+ * The template's 2px grey rule above a section. A bordered cell, as `Divider`
+ * draws its own: Outlook gives `<hr>` its own width and colour.
+ */
+function BriefingRule() {
+  return (
+    <Row>
+      <Column
+        style={{ borderTop: briefing.rule, fontSize: '1px', lineHeight: '1px' }}
+      >
+        &nbsp;
+      </Column>
+    </Row>
+  );
+}
+
+function BriefingHeading({
+  text,
+  align,
+}: {
+  text: string;
+  align: 'left' | 'center';
+}) {
+  return (
+    <EmailHeading
+      as="h3"
+      style={{
+        margin: `${sectionGap} 0 0 0`,
+        fontFamily: briefing.font,
+        fontSize: briefing.size.heading,
+        fontWeight: 700,
+        lineHeight: briefing.lineHeight,
+        textAlign: align,
+        color: briefing.text,
+      }}
+    >
+      {text}
+    </EmailHeading>
+  );
+}
+
+/** The template's centred caption: Arial 14px, italic. */
+function BriefingCaption({ text }: { text: string }) {
+  return (
+    <EmailHeading
+      as="h4"
+      style={{
+        margin: `${briefing.gap} 0 0 0`,
+        fontFamily: briefing.captionFont,
+        fontSize: briefing.size.caption,
+        fontStyle: 'italic',
+        fontWeight: 400,
+        lineHeight: briefing.lineHeight,
+        textAlign: 'center',
+        color: briefing.text,
+      }}
+    >
+      {text}
+    </EmailHeading>
+  );
+}
+
+/**
+ * Mailchimp's pink button (`mcnButtonBlock`), centred. The library's
+ * `Button` for the same reason the newsletter's own `Button` uses it: its
+ * mso padding hack is what pads a link in Outlook.
+ */
+function BriefingButton({
+  label,
+  href,
+  top = sectionGap,
+  padding = briefing.button.padding,
+}: {
+  label: string;
+  href: string;
+  /** Space above it: a section's gap, or a text gap inside a card. */
+  top?: string;
+  padding?: string;
+}) {
+  const b = briefing.button;
+
+  return (
+    <Row>
+      <Column
+        align="center"
+        style={{ paddingTop: top, textAlign: 'center' }}
+      >
+        <EmailButton
+          href={href}
+          style={{
+            backgroundColor: b.background,
+            borderRadius: b.radius,
+            padding,
+            fontFamily: b.font,
+            fontSize: b.size,
+            fontWeight: 700,
+            lineHeight: '100%',
+            color: b.color,
+          }}
+        >
+          {label}
+        </EmailButton>
+      </Column>
+    </Row>
+  );
+}
+
+/** «(caption) (Quelle: credit)», either half alone, or nothing. */
+export function captionLine(caption?: string, source?: string): string {
+  const parts = [
+    caption?.trim(),
+    source?.trim() ? `(Quelle: ${source.trim()})` : undefined,
+  ].filter(Boolean);
+
+  return parts.join(' ');
+}
+
+/**
+ * «PS: Das Nützliche zum Schluss»: the rule, the heading, the photo linked to
+ * the article, its caption and credit, the article's text and the pink button.
+ * Laid out like the template, photo and text straight on the white page.
+ */
+function UsefulCard({
+  teaser,
+  cta,
+  gutter,
+}: {
+  teaser: Teaser;
+  cta: string;
+  gutter: Gutter;
+}) {
+  const width = columnWidth(gutter);
+  const caption = captionLine(teaser.imageCaption, teaser.imageSource);
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      <BriefingRule />
+      <BriefingHeading
+        text={theme.useful.heading}
+        align="left"
+      />
+      {teaser.imageUrl ?
+        <Row>
+          <Column style={{ paddingTop: briefing.gap }}>
+            <Link
+              href={teaser.url}
+              style={{ ...linkStyle(briefing.link, false), display: 'block' }}
+            >
+              <Img
+                src={teaser.imageUrl}
+                alt={teaser.title}
+                width={width}
+                className="nl-image"
+                style={{
+                  width: '100%',
+                  maxWidth: `${width}px`,
+                  height: 'auto',
+                }}
+              />
+            </Link>
+          </Column>
+        </Row>
+      : null}
+      {caption ?
+        <BriefingCaption text={caption} />
+      : null}
+      {teaser.body?.length ?
+        <PortraitBody
+          paragraphs={teaser.body}
+          style={briefingText}
+          link={briefingLink}
+          gap={briefing.gap}
+          first={briefing.gap}
+        />
+      : teaser.lead ?
+        <EmailText style={{ ...briefingText, marginTop: briefing.gap }}>
+          {teaser.lead}
+        </EmailText>
+      : null}
+      {cta.trim() ?
+        <BriefingButton
+          label={cta}
+          href={teaser.url}
+        />
+      : null}
+    </PaddedBlock>
+  );
+}
+
+/** «🏙️ **Titel:** Text», the line a Kurz-News and a Gemeinde box share. */
+function NewsLine({
+  emoji,
+  title,
+  text,
+}: {
+  emoji: string;
+  title: string;
+  text: string[];
+}) {
+  const lead = title.trim();
+  const colon = lead && !/[:.!?]$/.test(lead) ? ':' : '';
+
+  return (
+    <>
+      {emoji.trim() ? `${emoji.trim()} ` : null}
+      {lead ?
+        <strong>{`${lead}${colon}\u00a0`}</strong>
+      : null}
+      {renderLines(text, { linkColor: briefing.link })}
+    </>
+  );
+}
+
+const hasNews = (item: { title: string; text: string[] }) =>
+  item.title.trim() !== '' || item.text.some(line => line.trim() !== '');
+
+/** The items that reach the mail, in their order. */
+export function shownNews(items: NewsItem[]): NewsItem[] {
+  return items.filter(item => !item.hidden && hasNews(item));
+}
+
+/**
+ * «Die Kurz-News»: the rule, the centred heading, then one bullet per item.
+ * One list rather than the template's list per item: the same look without a
+ * table per bullet, and clients space consecutive `<li>` evenly.
+ */
+function ShortNews({
+  title,
+  items,
+  gutter,
+}: {
+  title: string;
+  items: NewsItem[];
+  gutter: Gutter;
+}) {
+  return (
+    <PaddedBlock gutter={gutter}>
+      <BriefingRule />
+      {title.trim() ?
+        <BriefingHeading
+          text={title}
+          align="center"
+        />
+      : null}
+      <ul
+        style={{
+          ...briefingText,
+          margin: `${briefing.gap} 0 0 0`,
+          paddingLeft: briefing.indent,
+        }}
+      >
+        {items.map((item, index) => (
+          <li
+            key={index}
+            style={{ marginTop: index === 0 ? 0 : sectionGap }}
+          >
+            <NewsLine
+              emoji={item.emoji}
+              title={item.title}
+              text={item.text}
+            />
+          </li>
+        ))}
+      </ul>
+    </PaddedBlock>
+  );
+}
+
+/**
+ * The one-click vote: the poll's article with `answerId`, which the website
+ * reads on load and casts as the reader's vote (see `PollBlock`).
+ */
+export function voteUrl(url: string, answerId: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}answerId=${encodeURIComponent(answerId)}`;
+}
+
+/**
+ * The «Frage des Tages»: the question, its context, one outlined button per
+ * answer that votes in one click, and the pink button into the discussion.
+ * Border and padding sit on the cells: Word drops both on a link.
+ *
+ * With the article's image, the image stands for the question, linked to the
+ * article as Bajour has always sent it, and the question becomes its alt text.
+ */
+function QuestionBlock({
+  block,
+  gutter,
+}: {
+  block: Extract<NewsletterBlock, { type: 'question' }>;
+  gutter: Gutter;
+}) {
+  const answer = theme.question.answer;
+  const width = columnWidth(gutter);
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      <BriefingRule />
+      {block.title.trim() ?
+        <BriefingHeading
+          text={block.title}
+          align="center"
+        />
+      : null}
+      {block.imageUrl ?
+        <Row>
+          <Column style={{ paddingTop: briefing.gap }}>
+            <Link
+              href={block.url}
+              style={{ ...linkStyle(briefing.link, false), display: 'block' }}
+            >
+              <Img
+                src={block.imageUrl}
+                alt={block.question.trim() || block.title.trim()}
+                // The attribute as well as the CSS: Word sizes images from the
+                // attribute and ignores `max-width`.
+                width={width}
+                className="nl-image"
+                style={{
+                  width: '100%',
+                  maxWidth: `${width}px`,
+                  height: 'auto',
+                  margin: '0 auto',
+                }}
+              />
+            </Link>
+          </Column>
+        </Row>
+      : block.question.trim() ?
+        <EmailText
+          style={{
+            ...briefingText,
+            marginTop: briefing.gap,
+            fontWeight: 700,
+            textAlign: 'center',
+          }}
+        >
+          {block.question}
+        </EmailText>
+      : null}
+      {block.intro.length ?
+        <Row>
+          <Column style={{ paddingTop: briefing.gap }}>
+            {renderParagraphs(block.intro, briefingText, {
+              linkColor: briefing.link,
+            })}
+          </Column>
+        </Row>
+      : null}
+      {block.answers.map(each => (
+        <Row key={each.id}>
+          <Column style={{ paddingTop: briefing.gap }}>
+            <Row style={{ borderCollapse: 'separate' }}>
+              <Column
+                align="center"
+                style={{
+                  border: answer.border,
+                  borderRadius: answer.radius,
+                  padding: answer.padding,
+                  textAlign: 'center',
+                }}
+              >
+                <Link
+                  href={voteUrl(block.url, each.id)}
+                  style={{
+                    ...linkStyle(answer.color, false),
+                    display: 'block',
+                    fontFamily: briefing.button.font,
+                    fontSize: briefing.button.size,
+                    fontWeight: 700,
+                    lineHeight: briefing.lineHeight,
+                  }}
+                >
+                  {each.label}
+                </Link>
+              </Column>
+            </Row>
+          </Column>
+        </Row>
+      ))}
+      {block.cta.trim() ?
+        <BriefingButton
+          label={block.cta}
+          href={block.url}
+        />
+      : null}
+    </PaddedBlock>
+  );
+}
+
+type CommunityBlock = Extract<NewsletterBlock, { type: 'community' }>;
+
+/**
+ * A box with something to say and somebody to say it to. On its text alone:
+ * every box is headed with its Gemeinde's name, which is no news by itself.
+ */
+export function shownBoxes(block: CommunityBlock): CommunityBox[] {
+  return block.boxes.filter(
+    box => box.zips.length > 0 && box.text.some(line => line.trim() !== '')
+  );
+}
+
+/**
+ * One Gemeinde box as it reaches a subscriber: the block's heading, then the
+ * news line. Every box repeats the heading because each one is conditional on
+ * its own — a heading outside them would reach subscribers no box is for.
+ */
+export function CommunityBoxView({
+  block,
+  box,
+}: {
+  block: CommunityBlock;
+  box: CommunityBox;
+}) {
+  const gutter = block.gutter ?? DEFAULT_GUTTER.community;
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      {block.title.trim() ?
+        <EmailHeading
+          as="h3"
+          style={{
+            margin: `0 0 ${briefing.gap} 0`,
+            fontFamily: briefing.font,
+            fontSize: briefing.size.heading,
+            fontWeight: 700,
+            lineHeight: briefing.lineHeight,
+            color: briefing.text,
+          }}
+        >
+          {block.title}
+        </EmailHeading>
+      : null}
+      <EmailText style={briefingText}>
+        <NewsLine
+          emoji={box.emoji}
+          title={box.title}
+          text={box.text.slice(0, 1)}
+        />
+      </EmailText>
+      {/* A Gemeinde often has several reports: the first carries the
+          lead-in, every further one is a paragraph of its own. */}
+      {box.text.slice(1).map((line, index) => (
+        <EmailText
+          key={index}
+          style={{ ...briefingText, marginTop: briefing.gap }}
+        >
+          {renderLines([line], { linkColor: briefing.link })}
+        </EmailText>
+      ))}
+    </PaddedBlock>
+  );
+}
+
+/**
+ * Every box, once per postcode, each copy inside `*|IF:PLZ=…|*`. Mailchimp's
+ * conditions have no «one of», and a subscriber has one postcode, so at most
+ * one copy of a box ever reaches anybody. The tags are text nodes beside the
+ * box's table, never prose, for the reason `renderBlock` gives.
+ */
+function Community({ block }: { block: CommunityBlock }) {
+  const field = block.field.trim() || theme.community.field;
+
+  return (
+    <>
+      {shownBoxes(block).flatMap((box, index) =>
+        box.zips.map(zip => {
+          const tags = conditionTags({
+            kind: 'field',
+            field,
+            operator: 'is',
+            value: zip,
+          });
+
+          return (
+            <Fragment key={`${index}-${zip}`}>
+              {tags?.open}
+              <CommunityBoxView
+                block={block}
+                box={box}
+              />
+              {tags?.close}
+            </Fragment>
+          );
+        })
+      )}
+    </>
+  );
+}
+
+type QuestionResultBlock = Extract<NewsletterBlock, { type: 'questionResult' }>;
+
+/**
+ * Whether the result can go out: something to say, and a condition that
+ * picks who to say it to. Yesterday's result is only for those who voted, so
+ * a block whose condition was cleared is left out rather than sent to all.
+ */
+export function questionResultShown(block: QuestionResultBlock): boolean {
+  return (
+    conditionTags(block.condition) !== undefined &&
+    block.text.some(line => line.trim() !== '')
+  );
+}
+
+/**
+ * The result box as a voter sees it: the rule, an optional heading, the chart
+ * linked to the question's article, then the paragraph. The chart's height is
+ * written out because Outlook ignores `height: auto` and needs the attribute.
+ */
+export function QuestionResultView({
+  block,
+  gutter,
+}: {
+  block: QuestionResultBlock;
+  gutter: Gutter;
+}) {
+  const width = Math.min(columnWidth(gutter), theme.questionResult.imageWidth);
+  const height =
+    block.imageWidth && block.imageHeight ?
+      Math.round((width * block.imageHeight) / block.imageWidth)
+    : undefined;
+  const image =
+    block.imageUrl ?
+      <Img
+        src={block.imageUrl}
+        alt={block.alt}
+        width={width}
+        height={height}
+        className="nl-image"
+        style={{
+          display: 'block',
+          width: '100%',
+          maxWidth: `${width}px`,
+          height: 'auto',
+          border: 0,
+        }}
+      />
+    : null;
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      <BriefingRule />
+      {block.title.trim() ?
+        <BriefingHeading
+          text={block.title}
+          align="left"
+        />
+      : null}
+      {image ?
+        <Row>
+          <Column style={{ paddingTop: briefing.gap }}>
+            {block.url ?
+              <Link
+                href={block.url}
+                style={{ ...linkStyle(briefing.link, false), display: 'block' }}
+              >
+                {image}
+              </Link>
+            : image}
+          </Column>
+        </Row>
+      : null}
+      <Row>
+        <Column style={{ paddingTop: briefing.gap }}>
+          {renderParagraphs(block.text, briefingText, {
+            linkColor: briefing.link,
+          })}
+        </Column>
+      </Row>
+    </PaddedBlock>
+  );
+}
+
+/**
+ * Only for those who voted: `renderBlock` wraps it in the block's condition
+ * (`*|IF:FDT=slug|*`) like any other block. Without one nothing is drawn — it
+ * would otherwise show yesterday's result to the whole audience.
+ */
+function QuestionResult({
+  block,
+  gutter,
+}: {
+  block: QuestionResultBlock;
+  gutter: Gutter;
+}) {
+  return questionResultShown(block) ?
+      <QuestionResultView
+        block={block}
+        gutter={gutter}
+      />
+    : null;
+}
+
+export type AdBlock = Extract<NewsletterBlock, { type: 'ad' }>;
+
+/**
+ * Whether the ad goes out: a free place — no booking loaded, nothing filled
+ * in by hand — is left out, with no gap where it stands.
+ */
+export function adShown(block: AdContent): boolean {
+  return Boolean(
+    block.title.trim() ||
+    block.imageUrl ||
+    block.text.some(line => line.trim() !== '')
+  );
+}
+
+/** One tinted box of an ad, in Mailchimp's 9px/18px block padding. */
+function AdBox({
+  children,
+  background,
+  first = false,
+  style,
+}: {
+  children: ReactNode;
+  background: string;
+  first?: boolean;
+  style?: CSSProperties;
+}) {
+  const a = theme.ad;
+
+  return (
+    <Row>
+      <Column style={{ paddingTop: first ? 0 : `${a.gap}px` }}>
+        <Row
+          style={{ borderCollapse: 'separate', backgroundColor: background }}
+        >
+          <Column style={{ padding: `${a.inset}px`, ...style }}>
+            {children}
+          </Column>
+        </Row>
+      </Column>
+    </Row>
+  );
+}
+
+/**
+ * The ad as the Basel Briefing runs them: the label box («Anzeige», «-
+ * präsentiert von … -»), the image card — picture linked to the advertiser,
+ * «(Bild: zVg)», the title in bold, the text, «👉» and the call to action —
+ * and the box asking for the next advertiser. All three in the booking's
+ * tint. The picture's height is written out because Outlook ignores
+ * `height: auto`.
+ */
+export function AdView({
+  block,
+  gutter,
+}: {
+  block: AdContent;
+  gutter: Gutter;
+}) {
+  const a = theme.ad;
+  const background = block.background || a.background;
+  const width = columnWidth(gutter) - 2 * a.inset;
+  const height =
+    block.imageWidth && block.imageHeight ?
+      Math.round((width * block.imageHeight) / block.imageWidth)
+    : undefined;
+  const text: CSSProperties = {
+    marginTop: 0,
+    marginBottom: 0,
+    fontFamily: a.font,
+    fontSize: a.size.body,
+    lineHeight: a.lineHeight,
+    color: a.text,
+  };
+  const link = linkStyle(a.link);
+  const image =
+    block.imageUrl ?
+      <Img
+        src={block.imageUrl}
+        alt={block.alt}
+        width={width}
+        height={height}
+        className="nl-image"
+        style={{
+          display: 'block',
+          width: '100%',
+          maxWidth: `${width}px`,
+          height: 'auto',
+          border: 0,
+        }}
+      />
+    : null;
+  const paragraphs = block.text.filter(line => line.trim() !== '');
+
+  return (
+    <PaddedBlock
+      gutter={gutter}
+      style={{ paddingTop: `${a.gap}px`, paddingBottom: `${a.gap}px` }}
+    >
+      <AdBox
+        background={background}
+        first
+        style={{ textAlign: 'center' }}
+      >
+        <EmailText style={{ ...text, textAlign: 'center' }}>
+          <strong>{block.label.trim() || a.label}</strong>
+          {block.sponsor.trim() ?
+            <>
+              <br />
+              {`- ${a.sponsorPrefix} ${block.sponsor.trim()} -`}
+            </>
+          : null}
+        </EmailText>
+      </AdBox>
+      <AdBox background={background}>
+        {image ?
+          block.href ?
+            <Link
+              href={block.href}
+              style={{ ...linkStyle(a.link, false), display: 'block' }}
+            >
+              {image}
+            </Link>
+          : image
+        : null}
+        {/* The credit belongs to the picture: without one it says nothing. */}
+        {image && block.credit.trim() ?
+          <EmailText
+            style={{
+              ...text,
+              marginTop: `${a.gap}px`,
+              fontSize: a.size.caption,
+              fontStyle: 'italic',
+              textAlign: 'center',
+            }}
+          >
+            {`(${block.credit.trim()})`}
+          </EmailText>
+        : null}
+        {block.title.trim() ?
+          <EmailText
+            style={{
+              ...text,
+              marginTop: image ? `${2 * a.gap}px` : 0,
+              fontWeight: 700,
+            }}
+          >
+            {block.title.trim()}
+          </EmailText>
+        : null}
+        {paragraphs.length ?
+          <Row>
+            <Column style={{ paddingTop: `${a.gap}px` }}>
+              {renderParagraphs(
+                paragraphs,
+                { ...text, marginBottom: `${a.gap}px` },
+                { linkColor: a.link }
+              )}
+            </Column>
+          </Row>
+        : null}
+        {block.link?.label.trim() && block.link.href ?
+          <EmailText style={{ ...text, marginTop: `${a.gap}px` }}>
+            {a.ctaPrefix}
+            <Link
+              href={block.link.href}
+              style={link}
+            >
+              {block.link.label.trim()}
+            </Link>
+          </EmailText>
+        : null}
+      </AdBox>
+      <AdBox
+        background={background}
+        style={{ textAlign: 'center' }}
+      >
+        <EmailText
+          style={{ ...text, fontStyle: 'italic', textAlign: 'center' }}
+        >
+          {`${a.sales.text} `}
+          <Link
+            href={a.sales.href}
+            style={link}
+          >
+            {a.sales.label}
+          </Link>
+          .
+        </EmailText>
+      </AdBox>
+    </PaddedBlock>
+  );
+}
+
+/** The masthead: the weather logo, centred and linked to the forecast. */
+function WeatherLogo({
+  block,
+  gutter,
+}: {
+  block: Extract<NewsletterBlock, { type: 'weatherLogo' }>;
+  gutter: Gutter;
+}) {
+  if (!block.imageUrl.trim()) {
+    return null;
+  }
+
+  const width = Math.min(theme.weatherLogo.width, columnWidth(gutter));
+  const image = (
+    <Img
+      src={block.imageUrl}
+      alt={block.alt}
+      width={width}
+      style={{
+        display: 'inline-block',
+        width: `${width}px`,
+        maxWidth: '100%',
+        height: 'auto',
+      }}
+    />
+  );
+
+  return (
+    <PaddedBlock
+      gutter={gutter}
+      style={{ textAlign: 'center' }}
+    >
+      {block.href?.trim() ?
+        <Link
+          href={block.href}
+          style={linkStyle(briefing.link, false)}
+        >
+          {image}
+        </Link>
+      : image}
+    </PaddedBlock>
+  );
+}
+
+/**
+ * The author's greeting as the template sets it: the photo floated right
+ * inside the h1, so the heading and the first lines of the intro run beside
+ * it. `align="right"` rather than CSS float: Outlook honours only that.
+ */
+function Greeting({
+  block,
+  gutter,
+}: {
+  block: Extract<NewsletterBlock, { type: 'greeting' }>;
+  gutter: Gutter;
+}) {
+  const g = theme.greeting;
+  const paragraphs = block.text.filter(line => line.trim() !== '');
+  const photo =
+    block.imageUrl ?
+      <Img
+        src={block.imageUrl}
+        alt={block.author}
+        width={g.photo.width}
+        height={g.photo.height}
+        // Not in React's types for <img>, but what Word floats by.
+        {...({ align: 'right' } as Record<string, string>)}
+        style={{
+          float: 'right',
+          width: `${g.photo.width}px`,
+          height: `${g.photo.height}px`,
+          margin: '0 0 10px 10px',
+          border: 0,
+        }}
+      />
+    : null;
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      <EmailHeading
+        as="h1"
+        style={{
+          margin: 0,
+          fontFamily: briefing.font,
+          fontSize: g.heading,
+          fontWeight: 700,
+          lineHeight: briefing.lineHeight,
+          textAlign: 'left',
+          color: briefing.text,
+        }}
+      >
+        {photo && block.authorUrl ?
+          <Link
+            href={block.authorUrl}
+            style={linkStyle(briefing.link, false)}
+          >
+            {photo}
+          </Link>
+        : photo}
+        {`${g.salutation} `}
+        {g.nameTag}
+      </EmailHeading>
+      {/* In the heading's cell, 10px below it, as in the template: a table
+          around them would not flow beside the floated photo. */}
+      {renderParagraphs(paragraphs, briefingText, {
+        linkColor: briefing.link,
+        firstMarginTop: '10px',
+      })}
+    </PaddedBlock>
+  );
+}
+
+type DailyArticlesBlock = Extract<NewsletterBlock, { type: 'dailyArticles' }>;
+
+/** The cards the mail shows, in the author's order. */
+export function shownDailyArticles(block: DailyArticlesBlock): DailyArticle[] {
+  return block.articles.filter(
+    article => !article.hidden && article.articleId.trim() !== ''
+  );
+}
+
+const daily = theme.dailyArticles;
+
+/**
+ * One card, as the site's teaser looks in the template's screenshots: the
+ * photo, the kicker in italics, the title, the lead and «Weiterlesen». Photo
+ * and title link to the article.
+ */
+function DailyCard({
+  article,
+  imageWidth,
+}: {
+  article: DailyArticle;
+  imageWidth: number;
+}) {
+  const { teaser } = article;
+
+  // Did not load: the report refuses the transfer, the preview says why.
+  if (!teaser?.title.trim()) {
+    return (
+      <EmailText
+        style={{
+          ...briefingText,
+          fontSize: daily.size.lead,
+          fontWeight: 700,
+          color: '#a11',
+        }}
+      >
+        {`Artikel konnte nicht geladen werden (${article.articleId}). Bitte im Editor entfernen oder neu wählen.`}
+      </EmailText>
+    );
+  }
+
+  return (
+    <>
+      {teaser.imageUrl ?
+        <Link
+          href={teaser.url}
+          style={{ ...linkStyle(briefing.link, false), display: 'block' }}
+        >
+          <Img
+            src={teaser.imageUrl}
+            alt={teaser.title}
+            width={imageWidth}
+            className="nl-image"
+            style={{
+              width: '100%',
+              maxWidth: `${imageWidth}px`,
+              height: 'auto',
+            }}
+          />
+        </Link>
+      : null}
+      {teaser.kicker ?
+        <EmailText
+          style={{
+            ...briefingText,
+            marginTop: teaser.imageUrl ? briefing.gap : 0,
+            fontSize: daily.size.kicker,
+            fontStyle: 'italic',
+          }}
+        >
+          {teaser.kicker}
+        </EmailText>
+      : null}
+      <EmailHeading
+        as="h4"
+        style={{
+          margin: `${
+            teaser.kicker ? theme.space.tight
+            : teaser.imageUrl ? briefing.gap
+            : '0'
+          } 0 0 0`,
+          fontFamily: briefing.font,
+          fontSize: daily.size.title,
+          fontWeight: 700,
+          lineHeight: briefing.lineHeight,
+          color: briefing.text,
+        }}
+      >
+        <Link
+          href={teaser.url}
+          style={linkStyle(briefing.text, false)}
+        >
+          {teaser.title}
+        </Link>
+      </EmailHeading>
+      {teaser.lead ?
+        <EmailText
+          style={{
+            ...briefingText,
+            marginTop: briefing.gap,
+            fontSize: daily.size.lead,
+          }}
+        >
+          {teaser.lead}
+        </EmailText>
+      : null}
+      {daily.cta ?
+        <BriefingButton
+          label={daily.cta}
+          href={teaser.url}
+          top={briefing.gap}
+          padding={daily.buttonPadding}
+        />
+      : null}
+    </>
+  );
+}
+
+/**
+ * «Bajour-Artikel des Tages»: the rule, the centred heading and the cards two
+ * a row. Each cell is `.nl-card`, so a phone shows one card a row; an odd
+ * last card keeps its half and leaves the other one empty.
+ */
+function DailyArticles({
+  block,
+  gutter,
+}: {
+  block: DailyArticlesBlock;
+  gutter: Gutter;
+}) {
+  const shown = shownDailyArticles(block);
+
+  if (!shown.length) {
+    return null;
+  }
+
+  const half = Math.floor((columnWidth(gutter) - daily.gap) / 2);
+  const rows: DailyArticle[][] = [];
+
+  for (let at = 0; at < shown.length; at += 2) {
+    rows.push(shown.slice(at, at + 2));
+  }
+
+  const cell = (side: 0 | 1): CSSProperties => ({
+    width: '50%',
+    paddingTop: `${daily.gap}px`,
+    paddingLeft: side === 1 ? `${daily.gap / 2}px` : 0,
+    paddingRight: side === 0 ? `${daily.gap / 2}px` : 0,
+  });
+
+  return (
+    <PaddedBlock gutter={gutter}>
+      <BriefingRule />
+      {block.title.trim() ?
+        <BriefingHeading
+          text={block.title}
+          align="center"
+        />
+      : null}
+      {rows.map((row, index) => (
+        <Row key={index}>
+          {row.map((article, side) => (
+            <Column
+              key={article.articleId}
+              className="nl-card"
+              width="50%"
+              valign="top"
+              style={cell(side === 0 ? 0 : 1)}
+            >
+              <DailyCard
+                article={article}
+                imageWidth={half}
+              />
+            </Column>
+          ))}
+          {row.length === 1 ?
+            <Column
+              className="nl-card"
+              width="50%"
+              style={cell(1)}
+            />
+          : null}
+        </Row>
+      ))}
     </PaddedBlock>
   );
 }
@@ -913,6 +2517,98 @@ function renderBlockBody(block: NewsletterBlock, key: number) {
             gutter={gutter}
           />;
     }
+    case 'portrait':
+      return block.teaser?.title.trim() ?
+          <PortraitCard
+            key={key}
+            teaser={block.teaser}
+            gutter={gutter}
+          />
+        : <MissingTeaser
+            key={key}
+            articleId={block.articleId}
+            gutter={gutter}
+          />;
+    case 'useful':
+      return block.teaser?.title.trim() ?
+          <UsefulCard
+            key={key}
+            teaser={block.teaser}
+            cta={block.cta}
+            gutter={gutter}
+          />
+        : <MissingTeaser
+            key={key}
+            articleId={block.articleId}
+            gutter={gutter}
+          />;
+    case 'shortNews': {
+      const items = shownNews(block.items);
+
+      return items.length ?
+          <ShortNews
+            key={key}
+            title={block.title}
+            items={items}
+            gutter={gutter}
+          />
+        : null;
+    }
+    case 'question':
+      return (
+        <QuestionBlock
+          key={key}
+          block={block}
+          gutter={gutter}
+        />
+      );
+    case 'community':
+      return (
+        <Community
+          key={key}
+          block={block}
+        />
+      );
+    case 'questionResult':
+      return (
+        <QuestionResult
+          key={key}
+          block={block}
+          gutter={gutter}
+        />
+      );
+    case 'weatherLogo':
+      return (
+        <WeatherLogo
+          key={key}
+          block={block}
+          gutter={gutter}
+        />
+      );
+    case 'greeting':
+      return (
+        <Greeting
+          key={key}
+          block={block}
+          gutter={gutter}
+        />
+      );
+    case 'dailyArticles':
+      return (
+        <DailyArticles
+          key={key}
+          block={block}
+          gutter={gutter}
+        />
+      );
+    case 'ad':
+      return adShown(block) ?
+          <AdView
+            key={key}
+            block={block}
+            gutter={gutter}
+          />
+        : null;
     case 'heading':
       return (
         <Heading

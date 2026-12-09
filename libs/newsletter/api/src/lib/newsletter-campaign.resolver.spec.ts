@@ -11,9 +11,11 @@ import { ImageDataloaderService } from '@wepublish/image/api';
 import type { NewsletterDocument } from '@wepublish/newsletter/email';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import request from 'supertest';
+import { NewsletterAdsService } from './newsletter-ads.service';
 import { NewsletterCampaignResolver } from './newsletter-campaign.resolver';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
+import { NewsletterWeatherService } from './newsletter-weather.service';
 
 const document: NewsletterDocument = {
   preheader: '',
@@ -82,6 +84,14 @@ describe('NewsletterCampaignResolver', () => {
           useValue: createMock(NewsletterMailchimpService),
         },
         { provide: ImageDataloaderService, useValue: images },
+        {
+          provide: NewsletterWeatherService,
+          useValue: createMock(NewsletterWeatherService),
+        },
+        {
+          provide: NewsletterAdsService,
+          useValue: createMock(NewsletterAdsService),
+        },
         { provide: FeaturesService, useValue: features },
       ],
     }).compile();
