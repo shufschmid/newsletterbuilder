@@ -1,6 +1,7 @@
 export * from './lib/ads';
 export * from './lib/article-body';
 export * from './lib/blocks';
+export * from './lib/community';
 export * from './lib/css';
 export * from './lib/new-issue';
 export * from './lib/document';

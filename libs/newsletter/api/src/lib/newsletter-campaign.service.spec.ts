@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { NewsletterAdsService } from './newsletter-ads.service';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
+import { NewsletterCommunityService } from './newsletter-community.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
 import { NewsletterRenderService } from './newsletter-render.service';
 
@@ -17,6 +18,7 @@ const row = {
   title: 'Ausgabe 1',
   document,
   status: 'active',
+  template: false,
   createdAt: new Date('2026-10-01'),
   modifiedAt: new Date('2026-10-02'),
   mailchimpCampaignId: 'mc-1',
@@ -72,6 +74,10 @@ describe('NewsletterCampaignService', () => {
         { provide: NewsletterRenderService, useValue: renderer },
         { provide: NewsletterMailchimpService, useValue: mailchimp },
         { provide: NewsletterAdsService, useValue: ads },
+        {
+          provide: NewsletterCommunityService,
+          useValue: { place: vi.fn(async (doc: typeof document) => doc) },
+        },
       ],
     }).compile();
 
@@ -95,7 +101,7 @@ describe('NewsletterCampaignService', () => {
     await service.list();
 
     expect(prisma.newsletterCampaign.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { status: 'active' } })
+      expect.objectContaining({ where: { template: false, status: 'active' } })
     );
   });
 
@@ -103,7 +109,7 @@ describe('NewsletterCampaignService', () => {
     await service.list(true);
 
     expect(prisma.newsletterCampaign.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} })
+      expect.objectContaining({ where: { template: false } })
     );
   });
 
@@ -155,6 +161,7 @@ describe('NewsletterCampaignService', () => {
 
     expect(created()).toEqual({
       title: 'Ausgabe 2',
+      template: false,
       document: {
         preheader: '',
         blocks: [
@@ -180,6 +187,7 @@ describe('NewsletterCampaignService', () => {
 
     expect(created()).toEqual({
       title: 'Ausgabe 1 (Kopie)',
+      template: false,
       document: expect.objectContaining({ preheader: 'Vorschau' }),
     });
     expect(created().document.blocks).toHaveLength(2);

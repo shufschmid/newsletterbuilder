@@ -5,11 +5,15 @@ import {
   Checkbox,
   Chip,
   FormControlLabel,
+  MenuItem,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import {
   ArchiveNewsletterCampaignDocument,
   CreateNewsletterCampaignDocument,
+  CreateNewsletterTemplateDocument,
   DuplicateNewsletterCampaignDocument,
   NewsletterCampaignsDocument,
   NewsletterCampaignStatus,
@@ -30,16 +34,18 @@ import {
   PermissionControl,
   TableWrapper,
 } from '@wepublish/ui/editor';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   MdAdd,
   MdArchive,
+  MdBookmarkAdd,
   MdContentCopy,
   MdUnarchive,
   MdVisibility,
 } from 'react-icons/md';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { issueDay } from './schedule';
 
 // Query errors are reported editor-wide by useReportQueryErrors; mutations are not.
 const toastError = (error: Error) =>
@@ -48,22 +54,104 @@ const toastError = (error: Error) =>
     autoHideDuration: 8000,
   });
 
+/** «Basel Briefing 10.12.2026»: the template's name and the issue's day. */
+const suggestedTitle = (template: string) => {
+  const [year, month, day] = issueDay().split('-');
+
+  return `${template} ${day}.${month}.${year}`;
+};
+
+/**
+ * A date as titles write it — «8.12.», «08.12.2026», «2026-12-08»,
+ * «8. Dezember 2026» — with a weekday («Dienstag, ») or «vom»/«am» before it.
+ */
+const DATE =
+  /(?:\b(?:vom|am)\s+)?(?:\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\s+)?(?:\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\.\s*(?:(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)(?![a-zäöü])(?:\s+\d{4}\b)?|\d{1,2}\.(?:\d{2,4}\b)?))/gi;
+
+/**
+ * The name «Als Vorlage speichern» suggests: the issue's title without its
+ * date, which belongs to that one day and would otherwise reach every title
+ * suggested from the template (`suggestedTitle` adds the new day's). The
+ * separators the date leaves behind go too; a title that was nothing but a
+ * date stays as it is.
+ */
+const templateName = (title: string) => {
+  const name = title
+    .replace(DATE, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    // «Briefing – 8.12. – Spezial» leaves two dashes: keep the first.
+    .replace(/\s*([-–—|·,:/])(?:\s*[-–—|·,:/])+\s*/g, ' $1 ')
+    .replace(/^[\s\-–—|·,:/]+|[\s\-–—|·,:/]+$/g, '')
+    .replace(/\s+/g, ' ');
+
+  return name || title.trim();
+};
+
 function NewsletterCampaignList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // In the URL, so a reload or the way back from the editor keeps the view.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const templates = searchParams.get('view') === 'templates';
   const [title, setTitle] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  // The title last filled in from a template: replaced when another template
+  // is picked, while a title the author typed is left alone.
+  const [suggested, setSuggested] = useState('');
+  const [templateTitle, setTemplateTitle] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
 
   const { data, loading, refetch } = useQuery(NewsletterCampaignsDocument, {
-    variables: { includeArchived },
+    variables: { includeArchived, templates },
   });
+
+  // The create form's choices: the active templates only, whatever the list
+  // shows.
+  const { data: templateData, refetch: refetchTemplates } = useQuery(
+    NewsletterCampaignsDocument,
+    { variables: { includeArchived: false, templates: true } }
+  );
+
+  const templateOptions = useMemo(
+    () =>
+      [...(templateData?.newsletterCampaigns ?? [])].sort((a, b) =>
+        a.title.localeCompare(b.title, 'de')
+      ),
+    [templateData]
+  );
+
+  // An archived template drops out of the choices, but its id would stay
+  // picked and still be used: derived rather than reset in an effect, so the
+  // form falls back to a blank issue without a second render.
+  const selectedTemplate =
+    templateOptions.some(option => option.id === templateId) ? templateId : '';
+
+  const refetchAll = () => {
+    refetch();
+    refetchTemplates();
+  };
 
   const [create, { loading: creating }] = useMutation(
     CreateNewsletterCampaignDocument,
     {
       onError: toastError,
-      onCompleted: ({ createNewsletterCampaign }) =>
-        navigate(`/newsletter/edit/${createNewsletterCampaign.id}`),
+      // `fill=1` asks the editor to put in the day's content a template
+      // leaves out (weather, greeting, articles) when it first opens the issue.
+      onCompleted: ({ createNewsletterCampaign }, options) =>
+        navigate(
+          `/newsletter/edit/${createNewsletterCampaign.id}${
+            options?.variables?.templateId ? '?fill=1' : ''
+          }`
+        ),
+    }
+  );
+
+  const [createTemplate, { loading: creatingTemplate }] = useMutation(
+    CreateNewsletterTemplateDocument,
+    {
+      onError: toastError,
+      onCompleted: ({ createNewsletterTemplate }) =>
+        navigate(`/newsletter/edit/${createNewsletterTemplate.id}`),
     }
   );
 
@@ -78,19 +166,59 @@ function NewsletterCampaignList() {
 
   const [archive, { loading: archiving }] = useMutation(
     ArchiveNewsletterCampaignDocument,
-    { onError: toastError, onCompleted: () => refetch() }
+    { onError: toastError, onCompleted: refetchAll }
   );
 
   const [unarchive, { loading: unarchiving }] = useMutation(
     UnarchiveNewsletterCampaignDocument,
-    { onError: toastError, onCompleted: () => refetch() }
+    { onError: toastError, onCompleted: refetchAll }
   );
+
+  const showView = (view: 'issues' | 'templates') =>
+    setSearchParams(
+      params => {
+        const next = new URLSearchParams(params);
+
+        if (view === 'templates') {
+          next.set('view', 'templates');
+        } else {
+          next.delete('view');
+        }
+
+        return next;
+      },
+      { replace: true }
+    );
+
+  const pickTemplate = (id: string) => {
+    setTemplateId(id);
+
+    if (title.trim() && title !== suggested) {
+      return;
+    }
+
+    const template = templateOptions.find(option => option.id === id);
+    const next = template ? suggestedTitle(template.title) : '';
+
+    setTitle(next);
+    setSuggested(next);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
 
     if (title.trim()) {
-      create({ variables: { title } });
+      create({
+        variables: { title, templateId: selectedTemplate || undefined },
+      });
+    }
+  };
+
+  const submitTemplate = (event: FormEvent) => {
+    event.preventDefault();
+
+    if (templateTitle.trim()) {
+      createTemplate({ variables: { title: templateTitle } });
     }
   };
 
@@ -99,39 +227,94 @@ function NewsletterCampaignList() {
       <ListViewContainer>
         <ListViewHeader>
           <PageTitle>{t('newsletter.list.title')}</PageTitle>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={templates ? 'templates' : 'issues'}
+            onChange={(_, view) => view && showView(view)}
+            aria-label={t('newsletter.list.view')}
+          >
+            <ToggleButton value="issues">
+              {t('newsletter.list.issues')}
+            </ToggleButton>
+            <ToggleButton value="templates">
+              {t('newsletter.list.templates')}
+            </ToggleButton>
+          </ToggleButtonGroup>
         </ListViewHeader>
 
         <PermissionControl
           qualifyingPermissions={['CAN_CREATE_NEWSLETTER_CAMPAIGN']}
         >
           <ListViewActions>
-            <Box
-              component="form"
-              onSubmit={submit}
-              sx={{ display: 'flex', gap: 1 }}
-            >
-              <TextField
-                size="small"
-                value={title}
-                onChange={event => setTitle(event.target.value)}
-                placeholder={t('newsletter.list.titlePlaceholder')}
-                slotProps={{
-                  htmlInput: {
-                    'aria-label': t('newsletter.list.titlePlaceholder'),
-                  },
-                }}
-                sx={{ width: 320, maxWidth: '100%' }}
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                startIcon={<MdAdd />}
-                loading={creating}
-                disabled={!title.trim()}
+            {templates ?
+              <Box
+                component="form"
+                onSubmit={submitTemplate}
+                sx={{ display: 'flex', gap: 1 }}
               >
-                {t('newsletter.list.createNew')}
-              </Button>
-            </Box>
+                <TextField
+                  size="small"
+                  label={t('newsletter.template.name')}
+                  value={templateTitle}
+                  onChange={event => setTemplateTitle(event.target.value)}
+                  placeholder={t('newsletter.template.titlePlaceholder')}
+                  sx={{ width: 320, maxWidth: '100%' }}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  startIcon={<MdAdd />}
+                  loading={creatingTemplate}
+                  disabled={!templateTitle.trim()}
+                >
+                  {t('newsletter.template.createNew')}
+                </Button>
+              </Box>
+            : <Box
+                component="form"
+                onSubmit={submit}
+                sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}
+              >
+                <TextField
+                  select
+                  size="small"
+                  label={t('newsletter.list.template')}
+                  value={selectedTemplate}
+                  onChange={event => pickTemplate(event.target.value)}
+                  sx={{ width: 220, maxWidth: '100%' }}
+                >
+                  <MenuItem value="">
+                    {t('newsletter.list.noTemplate')}
+                  </MenuItem>
+                  {templateOptions.map(option => (
+                    <MenuItem
+                      key={option.id}
+                      value={option.id}
+                    >
+                      {option.title}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                <TextField
+                  size="small"
+                  label={t('newsletter.list.issueTitle')}
+                  value={title}
+                  onChange={event => setTitle(event.target.value)}
+                  placeholder={t('newsletter.list.titlePlaceholder')}
+                  sx={{ width: 320, maxWidth: '100%' }}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  startIcon={<MdAdd />}
+                  loading={creating}
+                  disabled={!title.trim()}
+                >
+                  {t('newsletter.list.createNew')}
+                </Button>
+              </Box>
+            }
           </ListViewActions>
         </PermissionControl>
 
@@ -148,7 +331,12 @@ function NewsletterCampaignList() {
 
       <TableWrapper>
         <DataTable
-          storageKey="newsletter-campaigns"
+          // Each view keeps its own column choices; templates have no
+          // Mailchimp column.
+          key={templates ? 'templates' : 'issues'}
+          storageKey={
+            templates ? 'newsletter-templates' : 'newsletter-campaigns'
+          }
           data={data?.newsletterCampaigns ?? []}
           loading={loading}
           columns={[
@@ -185,25 +373,29 @@ function NewsletterCampaignList() {
               render: campaign =>
                 new Date(campaign.modifiedAt).toLocaleString(),
             },
-            {
-              id: 'mailchimp',
-              label: t('newsletter.list.mailchimp'),
-              width: 180,
-              render: campaign =>
-                campaign.mailchimpEditUrl ?
-                  <a
-                    href={campaign.mailchimpEditUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {t('newsletter.list.openDraft')}
-                  </a>
-                : '—',
-            },
+            ...(templates ?
+              []
+            : [
+                {
+                  id: 'mailchimp',
+                  label: t('newsletter.list.mailchimp'),
+                  width: 180,
+                  render: (campaign: { mailchimpEditUrl?: string | null }) =>
+                    campaign.mailchimpEditUrl ?
+                      <a
+                        href={campaign.mailchimpEditUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t('newsletter.list.openDraft')}
+                      </a>
+                    : '—',
+                },
+              ]),
             {
               id: 'actions',
               label: t('newsletter.list.actions'),
-              width: 160,
+              width: templates ? 160 : 200,
               align: 'center',
               fixed: true,
               render: campaign => (
@@ -235,6 +427,31 @@ function NewsletterCampaignList() {
                         <MdContentCopy />
                       </IconButton>
                     </IconButtonTooltip>
+
+                    {!campaign.template && (
+                      <IconButtonTooltip
+                        caption={t('newsletter.list.saveAsTemplate')}
+                      >
+                        <IconButton
+                          size="small"
+                          aria-label={t('newsletter.list.saveAsTemplate')}
+                          disabled={creatingTemplate}
+                          onClick={() =>
+                            createTemplate({
+                              // No «(Vorlage)» suffix: templates have their own
+                              // view and badge, and the name becomes the start
+                              // of every issue title suggested from it.
+                              variables: {
+                                title: templateName(campaign.title),
+                                fromId: campaign.id,
+                              },
+                            })
+                          }
+                        >
+                          <MdBookmarkAdd />
+                        </IconButton>
+                      </IconButtonTooltip>
+                    )}
                   </PermissionControl>
 
                   <PermissionControl

@@ -31,7 +31,7 @@ Auf dem We.Publish-Server wird eingetragen:
 
 ```
 NEWSLETTER_ADS_URL=https://<host>/api/newsletter/anzeigen
-NEWSLETTER_ADS_TOKEN=<token>        # optional
+NEWSLETTER_ADS_TOKEN=<token>        # optional; nötig für die Vorschau (Abschnitt 3)
 ```
 
 Ohne `NEWSLETTER_ADS_URL` ist alles aus. Das ist der Fall bei allen Medien ausser
@@ -193,7 +193,41 @@ Mailchimp-Dateimanager liegt, sperrt das Veröffentlichen.
 **Keine Werbe-API eingerichtet:** Beim Duplizieren werden die Anzeigenblöcke
 der Vorlage geleert, eine neue Ausgabe bleibt ohne Anzeigenblock.
 
-## 3. Zum Ausprobieren
+## 3. Vorschau für die Werbekundschaft
+
+Die Anzeigen-Verwaltung zeigt den Werbekunden ihre Anzeige so, wie sie im
+Newsletter erscheint. Damit das Aussehen nur an einem Ort gepflegt wird,
+zeichnet **We.Publish** die Vorschau, mit demselben Code wie den Newsletter:
+
+```
+POST <API von We.Publish>/newsletter-ads/preview
+Authorization: Bearer <NEWSLETTER_ADS_TOKEN>
+Content-Type: application/json
+
+{ "datum": "2026-12-10", "anzeige": { …ein Eintrag aus «anzeigen»… } }
+```
+
+Antwort `200`:
+
+```json
+{
+  "html": "<!DOCTYPE html …>",
+  "design": { "label": "Anzeige", "background": "#A9EEA7", "link": "#ff0d63", "…": "…" }
+}
+```
+
+- `html` ist ein vollständiges Mail mit nur dieser Anzeige. Das Bild wird
+  von der Adresse in `bild.url` geladen und nicht nach Mailchimp kopiert.
+- `design` sind Farben, Schrift und feste Texte der Anzeige
+  (`theme.ad`), für die Notfallseite der Anzeigen-Verwaltung.
+- Die Anzeige wird gleich geprüft wie beim Laden in eine Ausgabe. Was dort
+  verworfen würde, gibt hier `400` mit dem Grund in `message`.
+- `401`: Token fehlt oder ist falsch. `404`: Auf dem Server ist kein
+  `NEWSLETTER_ADS_TOKEN` gesetzt; dann gibt es den Endpunkt nicht.
+
+Der Token ist derselbe, mit dem We.Publish die Anzeigen holt.
+
+## 4. Zum Ausprobieren
 
 ```
 curl -s https://<host>/api/newsletter/anzeigen/2026-12-10 \

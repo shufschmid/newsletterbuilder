@@ -7,7 +7,7 @@ actionRequired: false
 The blocks are in the **Basel Briefing** category. They are styled like the
 Basel Briefing.
 
-**Basler*in des Tages** and **Das Nützliche zum Schluss** each show a pending
+**Basler\*in des Tages** and **Das Nützliche zum Schluss** each show a pending
 article with the tag of the same name. If there is none, the block is a
 placeholder. Fill in the name or title, image and text on the right, and
 **Create article** creates it. It goes live at 6 am. Once the article exists,
@@ -49,6 +49,22 @@ Dorfkönig into the boxes of their municipalities. Each report’s review status
 is shown as a hint. If you already wrote a box yourself, the editor asks
 before overwriting it.
 
+Each municipality box looks as in the Basel Briefing so far, without a
+dividing line above it: «News aus …» in the municipality’s colour with its
+coat of arms beside it, linked to Bajour’s page on the municipality, then one
+bullet per report and a closing line with three small coats of arms. The block
+holds every municipality the Dorfkönig offers, currently Aesch, Allschwil,
+Arlesheim, Binningen, Bottmingen, Münchenstein, Muttenz, Pratteln, Reinach and
+Riehen. When the Dorfkönig adds a municipality, it gets a box of its own. The
+postcodes come from the Dorfkönig; when it sends some, they replace the box’s,
+otherwise the ones entered stay. A box without postcodes is not sent; you can
+add them by hand in the block. The editor looks up the coat of arms in
+Mailchimp by the municipality’s name for every box without one, including one
+added by hand. If it finds none, it points that out and you can enter the
+image URL yourself. When an issue is created, the editor already fills the
+day’s reports into the boxes. A duplicated issue does not take over the old
+day’s reports; boxes written by hand stay.
+
 **Bajour articles of the day** shows the articles since the last issue as
 teasers, two a row, stacked on a phone. When you insert it, the list holds
 every article published since 6:00 on the day of the last issue or going live
@@ -78,6 +94,22 @@ typo right in the block, for the newsletter only. **Load ads** fetches the
 latest state; an unchanged ad keeps your corrections. The images are stored in
 Mailchimp’s file manager. If the ad system cannot be reached, the newsletter
 has a free ad place, which you fill in by hand; **Copy image to Mailchimp**
-stores its image. A free place is not sent.
+stores its image. A free place is not sent. The ad system can show advertisers
+the same rendering as a preview: the newsletter draws it for it.
 
 The blocks are only available in Bajour’s editor.
+
+**Templates** are available in every newsletter editor. In the overview you
+switch between **Issues** and **Templates**. A template such as «Basel
+Briefing», «FCB-Briefing», «Fasnacht-Briefing» or «Inside-Mail» is created
+with **New template** and designed in the normal editor with the blocks every
+issue of that format has. **Save as template** turns an issue into a template
+and leaves the date out of its name. Whatever belongs to one day stays in
+place, empty: ad places, Gemeinde boxes, weather logo, greeting, short news,
+articles of the day and the result of the question of the day. When you
+create an issue, you pick the template, and the title is suggested with the
+issue’s date. The issue takes the template’s blocks without any earlier day’s
+content, the editor puts in the day’s ads and Gemeinde news and fills in the
+rest of the day’s content when the issue is first opened. What you save in
+the template itself stays there. Templates are never sent to Mailchimp. Every
+medium has its own templates.

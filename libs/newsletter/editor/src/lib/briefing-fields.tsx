@@ -34,12 +34,15 @@ import type { CommunitySuggestions } from './community';
 import {
   applySuggestions,
   loadCommunitySuggestions,
+  loadCrests,
   needsAttention,
   overwrittenBoxes,
   SUGGESTIONS_AVAILABLE,
   toZips,
+  withCrests,
 } from './community';
 import type { Props } from './convert';
+import { boxProps } from './convert';
 import { fromLines, toLines } from './lines';
 import type { RubricArticle, RubricEdits } from './rubric-articles';
 import {
@@ -594,17 +597,7 @@ export function questionActionsField(): CustomField<unknown> {
 
 /* ------------------------------------------------------------ Gemeinden */
 
-export function boxProps(box: CommunityBox): Props {
-  return {
-    label: box.label,
-    zips: box.zips.join(', '),
-    emoji: box.emoji,
-    title: box.title,
-    text: fromLines(box.text),
-    gemeinde: box.gemeinde ?? '',
-    sources: box.sources?.map(source => ({ ...source })) ?? [],
-  };
-}
+export { boxProps };
 
 const sourcesOf = (value: unknown): CommunitySource[] =>
   Array.isArray(value) ?
@@ -615,15 +608,30 @@ const sourcesOf = (value: unknown): CommunitySource[] =>
     )
   : [];
 
-const boxOf = (props: Props): CommunityBox => ({
-  label: str(props.label),
-  zips: toZips(props.zips),
-  emoji: str(props.emoji),
-  title: str(props.title),
-  text: toLines(props.text),
-  gemeinde: str(props.gemeinde) || undefined,
-  sources: sourcesOf(props.sources),
-});
+const size = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 ?
+    value
+  : undefined;
+
+const boxOf = (props: Props): CommunityBox => {
+  const crestUrl = str(props.crestUrl).trim() || undefined;
+  const sized = crestUrl !== undefined && str(props.crestSizedFor) === crestUrl;
+
+  return {
+    label: str(props.label),
+    zips: toZips(props.zips),
+    title: str(props.title),
+    text: toLines(props.text),
+    color: str(props.color).trim() || undefined,
+    crestUrl,
+    crestWidth: sized ? size(props.crestWidth) : undefined,
+    crestHeight: sized ? size(props.crestHeight) : undefined,
+    href: str(props.href).trim() || undefined,
+    gemeinde: str(props.gemeinde) || undefined,
+    sources: sourcesOf(props.sources),
+    emoji: str(props.emoji) || undefined,
+  };
+};
 
 /** «2 Meldungen, 1 beanstandet»: what the Dorfkönig says about a box. */
 export function sourcesSummary(
@@ -664,13 +672,31 @@ function CommunityActions() {
   const blockId = str(props.id);
 
   const apply = (loaded: CommunitySuggestions) => {
-    patch(blockId, previous => ({
-      ...previous,
-      boxes: applySuggestions(
+    let merged: Props[] = [];
+
+    patch(blockId, previous => {
+      merged = applySuggestions(
         ((previous.boxes ?? []) as Props[]).map(boxOf),
         loaded.suggestions
-      ).map(boxProps),
-    }));
+      ).map(boxProps);
+
+      return { ...previous, boxes: merged };
+    });
+
+    // A Gemeinde new to the Dorfkönig comes without a crest: its own from
+    // Mailchimp's file manager, found by its name, laid in when it arrives
+    // into the boxes that still have none — whatever was typed meanwhile.
+    void loadCrests(merged).then(crests => {
+      if (!crests.size) {
+        return;
+      }
+
+      patch(blockId, previous => {
+        const boxes = withCrests((previous.boxes ?? []) as Props[], crests);
+
+        return boxes ? { ...previous, boxes } : previous;
+      });
+    });
 
     const expected = issueDay();
     const day = loaded.productionDay ? formatDay(loaded.productionDay) : '–';

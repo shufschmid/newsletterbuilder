@@ -2,6 +2,7 @@
  * The editor's header: Puck's own, with a way back to the overview in the
  * corner above the sidebar tabs, and the save and transfer actions.
  */
+import { Chip, Tooltip } from '@mui/material';
 import { usePuck } from '@puckeditor/core';
 import type { Data } from '@puckeditor/core';
 import type { ReactNode } from 'react';
@@ -14,16 +15,23 @@ import { snapshotOf } from './settings';
 /**
  * Puck's `header` override, wrapping the default header. Puck leaves the cell
  * above its tab rail empty — the header's left padding — and the back link
- * fills it; see `.editor-back`.
+ * fills it; see `.editor-back`. A template's link goes back to the templates
+ * view it was opened from, which the overview keeps in its URL.
  */
-export function EditorHeader({ children }: { children: ReactNode }) {
+export function EditorHeader({
+  children,
+  template = false,
+}: {
+  children: ReactNode;
+  template?: boolean;
+}) {
   const { t } = useTranslation();
 
   return (
     <div className="editor-header">
       <Link
         className="editor-back"
-        to="/newsletter"
+        to={template ? '/newsletter?view=templates' : '/newsletter'}
         title={t('newsletter.editor.back')}
         aria-label={t('newsletter.editor.back')}
       >
@@ -48,6 +56,9 @@ export function EditorHeader({ children }: { children: ReactNode }) {
  * a draft opened from an issue edited since would show the older text as if it
  * were current. It is a plain link and does not save, so the browser opens it
  * as the click it is rather than as a pop-up after a request.
+ *
+ * A template only saves: it has no day's content and never goes to Mailchimp,
+ * so its hint is about the database alone.
  */
 export function Actions({
   title,
@@ -57,6 +68,7 @@ export function Actions({
   editUrl,
   status,
   failed,
+  template = false,
 }: {
   title: string;
   save: (data: Data) => Promise<void> | void;
@@ -65,6 +77,7 @@ export function Actions({
   editUrl: string | null | undefined;
   status: string;
   failed: boolean;
+  template?: boolean;
 }) {
   const { t } = useTranslation();
   const { appState } = usePuck();
@@ -74,7 +87,7 @@ export function Actions({
   // kilobytes of JSON — and it is the only way to keep the hint honest.
   const current = snapshotOf(title, appState.data);
   const dirty = current !== saved;
-  const inSync = synced !== null && synced === current;
+  const inSync = !template && synced !== null && synced === current;
 
   const run = async () => {
     setBusy(true);
@@ -90,6 +103,7 @@ export function Actions({
   // rejection has to be readable even though the document is unchanged.
   const hint =
     dirty ? t('newsletter.editor.notSaved')
+    : template ? t('newsletter.template.saved')
     : inSync ? t('newsletter.editor.pushed')
     : t('newsletter.editor.notPushed');
 
@@ -101,7 +115,7 @@ export function Actions({
           failed ? 'error'
           : busy ?
             'busy'
-          : inSync ?
+          : inSync || (template && !dirty) ?
             'clean'
           : 'stale'
         }
@@ -128,5 +142,25 @@ export function Actions({
         </a>
       : null}
     </>
+  );
+}
+
+/**
+ * Marks a template in the header, where the Mailchimp state of an issue would
+ * be: the same editor edits both, and a template saved in the belief it went
+ * out would be a missed issue.
+ */
+export function TemplateBadge() {
+  const { t } = useTranslation();
+
+  return (
+    <Tooltip title={t('newsletter.template.notPublished')}>
+      <Chip
+        size="small"
+        color="info"
+        label={t('newsletter.template.badge')}
+        sx={{ alignSelf: 'center', mr: 1.5 }}
+      />
+    </Tooltip>
   );
 }

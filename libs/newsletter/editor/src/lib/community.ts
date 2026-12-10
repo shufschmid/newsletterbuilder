@@ -1,165 +1,45 @@
 /**
- * The Gemeinde boxes: which Gemeinden there are, which postcodes each one
- * covers, and the suggested texts from the Dorfkönig.
- *
- * The Dorfkönig's newsletter API hands over the reports the desk ticked for
- * the newsletter, grouped by Gemeinde. It is public, `GET` only, open to
- * every origin and never to be cached, so the editor asks it straight from
- * the browser, each time afresh. What it says is a suggestion: the reports
- * are copied into the boxes, where they are edited for the mail only.
+ * The Dorfkönig's suggestions for the Gemeinde boxes, fetched from the
+ * browser. The API is public, `GET` only, open to every origin and never to
+ * be cached, so the editor asks it straight, each time afresh. Crests a
+ * box lacks are asked from the API, which finds them in Mailchimp's file
+ * manager by the Gemeinde's name. Everything else — the answer's shape, the
+ * default boxes and how suggestions are laid over the boxes — lives in
+ * `@wepublish/newsletter/email` (`community.ts`), which the API uses as well
+ * when it fills a new issue.
  */
+import {
+  getApiClientV2,
+  NewsletterCrestsDocument,
+  NewsletterCrestsQuery,
+  NewsletterCrestsQueryVariables,
+} from '@wepublish/editor/api';
 import type {
-  CommunityBox,
-  CommunitySource,
+  CommunitySuggestions,
+  DorfkoenigAnswer,
+} from '@wepublish/newsletter/email';
+import {
+  crestRatio,
+  DORFKOENIG_NEWSLETTER_URL,
+  gemeindeKey,
+  toSuggestions,
 } from '@wepublish/newsletter/email';
 
-/**
- * The Dorfkönig's newsletter address. Public, no key; its health check is
- * `/api/v1/gesundheit` on the same host. Empty would disable the button.
- */
-export const DORFKOENIG_NEWSLETTER_URL: string =
-  'https://ai-server01.wepublish.cloud/api/v1/newsletter';
+export type {
+  CommunitySuggestion,
+  CommunitySuggestions,
+} from '@wepublish/newsletter/email';
+export {
+  applySuggestions,
+  ATTENTION_STATUSES,
+  defaultCommunityBoxes,
+  needsAttention,
+  overwrittenBoxes,
+  toZips,
+} from '@wepublish/newsletter/email';
 
 /** Whether the suggestions API is connected; the button says so when not. */
 export const SUGGESTIONS_AVAILABLE = DORFKOENIG_NEWSLETTER_URL !== '';
-
-export interface Community {
-  label: string;
-  zips: string[];
-}
-
-/**
- * The ten Gemeinden the block starts with. A starting point, edited in the
- * block itself: each box's postcodes are a field like its text. A Gemeinde
- * the Dorfkönig reports and no box covers is added as a box of its own.
- */
-export const COMMUNITIES: Community[] = [
-  { label: 'Riehen', zips: ['4125'] },
-  { label: 'Bettingen', zips: ['4126'] },
-  { label: 'Allschwil', zips: ['4123'] },
-  { label: 'Binningen', zips: ['4102'] },
-  { label: 'Birsfelden', zips: ['4127'] },
-  { label: 'Muttenz', zips: ['4132'] },
-  { label: 'Münchenstein', zips: ['4142'] },
-  { label: 'Reinach', zips: ['4153'] },
-  { label: 'Pratteln', zips: ['4133'] },
-  { label: 'Oberwil', zips: ['4104'] },
-];
-
-/* -------------------------------------------------------- the Dorfkönig */
-
-interface Meldung {
-  id: number | string;
-  position?: number;
-  rolle?: string | null;
-  status?: string;
-  titel?: string;
-  text?: string;
-  quellen_urls?: string[];
-}
-
-interface DorfkoenigGemeinde {
-  gemeinde: string;
-  name: string;
-  meldungen: Meldung[];
-}
-
-interface DorfkoenigAnswer {
-  produktionstag: string | null;
-  erscheinungstag: string | null;
-  gemeinden: DorfkoenigGemeinde[];
-}
-
-/** One Gemeinde's suggestion, ready to lay over its box. */
-export interface CommunitySuggestion {
-  /** The Dorfkönig's slug for the Gemeinde; it never changes. */
-  gemeinde: string;
-  label: string;
-  /** One paragraph per report, in the briefing's order (`inline.tsx` markup). */
-  text: string[];
-  sources: CommunitySource[];
-}
-
-export interface CommunitySuggestions {
-  /** The day the texts were written, `YYYY-MM-DD`; null before any exist. */
-  productionDay: string | null;
-  /** The issue they are meant for, `YYYY-MM-DD`. */
-  issueDay: string | null;
-  suggestions: CommunitySuggestion[];
-}
-
-/** Statuses the desk has not cleared: shown as a hint, never filtered out. */
-export const ATTENTION_STATUSES = new Set([
-  'formuliert',
-  'beanstandet',
-  'zurueckgehalten',
-  'zurueckgewiesen',
-  'entfernt',
-]);
-
-export const needsAttention = (source: CommunitySource) =>
-  ATTENTION_STATUSES.has(source.status);
-
-/**
- * A report's Markdown in the newsletter's markup, one line per paragraph.
- * Links are already `[Wort](URL)`; the Dorfkönig warns that a full stop or
- * comma can stick to the end of a URL, so trailing punctuation is moved out
- * of the link target.
- */
-export function reportText(markdown: string): string[] {
-  return markdown
-    .replace(LINK, (_match, label: string, target: string) => {
-      const trailing = /[.,;:!?]+$/.exec(target)?.[0] ?? '';
-      // `inline.tsx` ends a link target at the first `)`, so a URL with
-      // parentheses of its own (Wikipedia's «Riehen_(BS)») keeps them encoded.
-      const url = target
-        .slice(0, target.length - trailing.length)
-        .replace(/\(/g, '%28')
-        .replace(/\)/g, '%29');
-
-      return `[${label}](${url})${trailing}`;
-    })
-    .split(/\n\s*\n/)
-    .map(paragraph => paragraph.replace(/\s*\n\s*/g, ' ').trim())
-    .filter(Boolean);
-}
-
-/** `[Wort](URL)`, the URL allowed one level of balanced parentheses. */
-const LINK = /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
-
-/** «Münchenstein» and «muenchenstein» name the same Gemeinde. */
-export function gemeindeKey(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/g, '');
-}
-
-export function toSuggestions(answer: DorfkoenigAnswer): CommunitySuggestions {
-  return {
-    productionDay: answer.produktionstag ?? null,
-    issueDay: answer.erscheinungstag ?? null,
-    suggestions: (answer.gemeinden ?? []).map(each => {
-      const reports = [...(each.meldungen ?? [])]
-        .filter(report => (report.text ?? '').trim() !== '')
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-
-      return {
-        gemeinde: each.gemeinde,
-        label: each.name || each.gemeinde,
-        text: reports.flatMap(report => reportText(report.text ?? '')),
-        sources: reports.map(report => ({
-          id: String(report.id),
-          status: report.status ?? '',
-        })),
-      };
-    }),
-  };
-}
 
 /** Today's suggestions, fetched afresh: the desk's ticks apply at once. */
 export async function loadCommunitySuggestions(): Promise<CommunitySuggestions> {
@@ -185,96 +65,159 @@ export async function loadCommunitySuggestions(): Promise<CommunitySuggestions> 
   return toSuggestions((await response.json()) as DorfkoenigAnswer);
 }
 
-/** Whether a suggestion is meant for this box: by slug, else by name. */
-const isFor = (box: CommunityBox, suggestion: CommunitySuggestion) =>
-  box.gemeinde ?
-    box.gemeinde === suggestion.gemeinde
-  : gemeindeKey(box.label) === gemeindeKey(suggestion.label) ||
-    gemeindeKey(box.label) === gemeindeKey(suggestion.gemeinde);
+type CrestSize = { width: number; height: number };
 
-/** Whether a box's text came from the Dorfkönig, at an earlier load. */
-const fromDorfkoenig = (box: CommunityBox) => (box.sources?.length ?? 0) > 0;
+/** Measured once per address, failures too, so typing does not reload them. */
+const measured = new Map<string, Promise<CrestSize | null>>();
 
 /**
- * The boxes a load would change, to ask before overwriting them: those whose
- * text differs from their Gemeinde's suggestion, and those an earlier load
- * filled that today's answer no longer mentions — they are emptied.
+ * The finished measurements, readable without waiting: the block's
+ * `resolveData` and the converter only ever take a size that is already
+ * known. Awaiting the image there would hold back every edit to the block
+ * until it loaded, and a late answer would overwrite newer typing.
  */
-export function overwrittenBoxes(
-  boxes: CommunityBox[],
-  suggestions: CommunitySuggestion[]
-): CommunityBox[] {
-  return boxes.filter(box => {
-    if (!box.text.length) {
-      return false;
-    }
+const settled = new Map<string, CrestSize | null>();
 
-    const found = suggestions.find(each => isFor(box, each));
+/**
+ * A crest's natural size, read by loading it in the browser: the mail needs
+ * its aspect ratio to give the `<img>` a height (Word ignores `height: auto`).
+ * Null when it does not load within ten seconds.
+ */
+export function measureCrest(url: string): Promise<CrestSize | null> {
+  const known = measured.get(url);
 
-    return found ?
-        box.text.join('\n') !== found.text.join('\n')
-      : fromDorfkoenig(box);
+  if (known) {
+    return known;
+  }
+
+  const pending = new Promise<CrestSize | null>(resolve => {
+    const image = new Image();
+    const timer = window.setTimeout(() => resolve(null), 10_000);
+
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(
+        image.naturalWidth && image.naturalHeight ?
+          { width: image.naturalWidth, height: image.naturalHeight }
+        : null
+      );
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    image.src = url;
+  }).then(size => {
+    settled.set(url, size);
+
+    return size;
   });
+
+  measured.set(url, pending);
+
+  return pending;
 }
 
 /**
- * The suggestions laid over the boxes. A box takes its Gemeinde's reports as
- * its text and keeps its postcodes, heading and emoji; a Gemeinde the desk
- * cleared entirely (`meldungen: []`) empties its box, so it is not sent, and
- * so does one an earlier load filled that today's answer leaves out. A box
- * written by hand that the Dorfkönig does not mention is left alone, and a
- * Gemeinde no box covers becomes a box of its own, without postcodes until
- * they are added.
+ * The crest's size if it has been measured already, null if it failed to
+ * load, undefined while unknown. Never waits.
  */
-export function applySuggestions(
-  boxes: CommunityBox[],
-  suggestions: CommunitySuggestion[]
-): CommunityBox[] {
-  const used = new Set<CommunitySuggestion>();
-  const merged = boxes.map(box => {
-    const found = suggestions.find(each => isFor(box, each));
+export const knownCrestSize = (url: string): CrestSize | null | undefined =>
+  settled.get(url);
 
-    // The Dorfkönig lists a Gemeinde only while the desk ticked something
-    // for it: a box an earlier load filled, missing today, has nothing new.
-    if (!found) {
-      return fromDorfkoenig(box) ? { ...box, text: [], sources: [] } : box;
+/** A box as Puck holds it, as far as its crest goes. */
+type CrestProps = Record<string, unknown>;
+
+type FoundCrest = {
+  url: string;
+  width?: number | null;
+  height?: number | null;
+};
+
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value.trim() : '';
+
+/** The names a box's crest is looked up by: its slug, then its name. */
+const crestNames = (box: CrestProps): string[] =>
+  [text(box.gemeinde), text(box.label)].filter(Boolean);
+
+/**
+ * The crests of the boxes that have none, from Mailchimp's file manager
+ * through the API, by `gemeindeKey`. Empty when every box has one, and when
+ * the lookup fails: the box then only lacks its crest, which the canvas
+ * points out.
+ */
+export async function loadCrests(
+  boxes: CrestProps[]
+): Promise<Map<string, FoundCrest>> {
+  const names = [
+    ...new Set(boxes.filter(box => !text(box.crestUrl)).flatMap(crestNames)),
+  ];
+  const found = new Map<string, FoundCrest>();
+
+  if (!names.length) {
+    return found;
+  }
+
+  try {
+    const { data } = await getApiClientV2().query<
+      NewsletterCrestsQuery,
+      NewsletterCrestsQueryVariables
+    >({
+      query: NewsletterCrestsDocument,
+      variables: { names },
+      // A crest uploaded meanwhile is found on the next load.
+      fetchPolicy: 'network-only',
+    });
+
+    for (const crest of data?.newsletterCrests ?? []) {
+      found.set(gemeindeKey(crest.name), crest);
+    }
+  } catch {
+    // Left without a crest, as if there were none.
+  }
+
+  return found;
+}
+
+/**
+ * The boxes with the crests found laid into those still without one, or
+ * null when none changed. The size goes with the address (`crestSizedFor`),
+ * so the crest need not be measured in the browser again.
+ */
+export function withCrests<T extends CrestProps>(
+  boxes: T[],
+  crests: Map<string, FoundCrest>
+): T[] | null {
+  let changed = false;
+  const result = boxes.map(box => {
+    if (text(box.crestUrl)) {
+      return box;
     }
 
-    used.add(found);
+    const crest = crestNames(box)
+      .map(name => crests.get(gemeindeKey(name)))
+      .find(Boolean);
+
+    if (!crest) {
+      return box;
+    }
+
+    changed = true;
+
+    const size = crestRatio(
+      crest.width ?? undefined,
+      crest.height ?? undefined
+    );
 
     return {
       ...box,
-      gemeinde: found.gemeinde,
-      text: found.text,
-      sources: found.sources,
+      crestUrl: crest.url,
+      crestWidth: size.crestWidth,
+      crestHeight: size.crestHeight,
+      crestSizedFor: size.crestWidth ? crest.url : '',
     };
   });
 
-  return [
-    ...merged,
-    ...suggestions
-      .filter(each => !used.has(each) && each.text.length > 0)
-      .map(each => ({
-        label: each.label,
-        zips: [],
-        emoji: '📍',
-        title: each.label,
-        text: each.text,
-        gemeinde: each.gemeinde,
-        sources: each.sources,
-      })),
-  ];
+  return changed ? result : null;
 }
-
-/** «4125, 4126» → the postcodes, in order, once each. */
-export const toZips = (value: unknown): string[] =>
-  typeof value === 'string' ?
-    [
-      ...new Set(
-        value
-          .split(/[\s,;]+/)
-          .map(zip => zip.trim())
-          .filter(Boolean)
-      ),
-    ]
-  : [];

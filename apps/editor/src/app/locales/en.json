@@ -6517,14 +6517,17 @@
         "briefing": "Basel Briefing"
       },
       "community": {
-        "heading": "Heading",
+        "heading": "Heading above every box (usually empty)",
         "view": "View in the editor",
         "expanded": "Expanded",
         "collapsed": "Collapsed",
         "boxes": "Municipalities",
         "label": "Municipality",
-        "zips": "Postcodes (comma separated)",
-        "title": "Bold lead-in",
+        "zips": "Postcodes (comma separated; postcodes sent by the Dorfkönig replace these)",
+        "title": "Box heading (empty: «News aus …»)",
+        "crestUrl": "Coat of arms (image URL; if empty, looked up in Mailchimp when suggestions are loaded)",
+        "color": "Colour",
+        "href": "Coat of arms link (empty: the municipality's tag page)",
         "text": "Text",
         "unnamed": "New municipality",
         "emptyBox": "empty, not sent",
@@ -6553,7 +6556,9 @@
         "reportStatus_one": "{{count}} {{status}}",
         "reportStatus_other": "{{count}} {{status}}",
         "fromDorfkoenig": "Dorfkönig: {{reports}}",
-        "noZips": "no postcode, not sent"
+        "noZips": "no postcode, not sent",
+        "noCrest": "coat of arms missing",
+        "noCrestHint": "This municipality has no coat of arms yet: enter the image's https address in «Coat of arms (image URL)»."
       },
       "condition": {
         "always": "Always show (no condition)",
@@ -6604,6 +6609,10 @@
       "editor": {
         "back": "Back to overview",
         "createdAt": "Campaign created at {{time}}.",
+        "dayFilling": "Loading today's content …",
+        "dayFilled": "Today's content loaded – please check and save.",
+        "dayFilledPartly_one": "Today's content loaded – please check and save. {{count}} block could not be loaded.",
+        "dayFilledPartly_other": "Today's content loaded – please check and save. {{count}} blocks could not be loaded.",
         "loading": "Loading …",
         "notPushed": "Not pushed to Mailchimp",
         "notSaved": "Not saved",
@@ -6643,7 +6652,22 @@
         "name": "Title",
         "openDraft": "Mailchimp draft",
         "title": "Newsletters",
-        "titlePlaceholder": "Issue title, e.g. Newsletter 21.8.26"
+        "titlePlaceholder": "e.g. Newsletter 21.8.26",
+        "issueTitle": "Issue title",
+        "view": "View",
+        "issues": "Issues",
+        "templates": "Templates",
+        "template": "Template",
+        "noTemplate": "Blank issue",
+        "saveAsTemplate": "Save as template"
+      },
+      "template": {
+        "badge": "Template",
+        "createNew": "New template",
+        "notPublished": "Templates are not published. New issues are created from them.",
+        "saved": "Template saved",
+        "titlePlaceholder": "e.g. Basel Briefing",
+        "name": "Template name"
       },
       "mergeTags": {
         "fields": "Contact fields",

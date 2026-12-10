@@ -14,6 +14,7 @@
 import type { Data } from '@puckeditor/core';
 import type {
   AdContent,
+  CommunityBox,
   Gutter,
   MergeCondition,
   NewsletterBlock,
@@ -21,11 +22,12 @@ import type {
 } from '@wepublish/newsletter/email';
 import {
   BLANK_FOOTER,
+  crestRatio,
   DEFAULT_FOOTER_LEGAL,
   DEFAULT_GUTTER,
 } from '@wepublish/newsletter/email';
 import { lookupArticle } from './articles';
-import { toZips } from './community';
+import { knownCrestSize, toZips } from './community';
 import { NO_CONDITION } from './condition-field';
 import { fromLines, toLines } from './lines';
 import { editsOf, lookupRubric } from './rubric-articles';
@@ -278,15 +280,36 @@ function toBlockBody(type: string, props: Props): NewsletterBlock | undefined {
         title: str(props.title),
         field: str(props.field).trim(),
         collapsed: props.collapsed === true ? true : undefined,
-        boxes: asItems(props.boxes).map(box => ({
-          label: str(box.label).trim(),
-          zips: toZips(box.zips),
-          emoji: str(box.emoji).trim(),
-          title: str(box.title).trim(),
-          text: toLines(box.text),
-          gemeinde: clean(box.gemeinde),
-          sources: asSources(box.sources),
-        })),
+        boxes: asItems(props.boxes).map(box => {
+          const label = str(box.label).trim();
+          const zips = toZips(box.zips);
+          const crestUrl = clean(box.crestUrl);
+          // As an ad's picture: the size belongs to the crest it was read
+          // from. Not stored yet, it may have been measured since the block
+          // last resolved — the measurement is taken then, never awaited.
+          const size =
+            crestUrl === undefined ? undefined
+            : str(box.crestSizedFor) === crestUrl ?
+              { width: toSize(box.crestWidth), height: toSize(box.crestHeight) }
+            : (knownCrestSize(crestUrl) ?? undefined);
+
+          // Heading and the crest's link stay as written, empty too: the
+          // mail derives them from the name when it is drawn
+          // (`CommunityBoxView`), so a renamed box follows its name.
+          return {
+            label,
+            zips,
+            title: str(box.title).trim(),
+            text: toLines(box.text),
+            color: toColor(box.color),
+            crestUrl,
+            ...crestRatio(size?.width, size?.height),
+            href: clean(box.href),
+            gemeinde: clean(box.gemeinde),
+            sources: asSources(box.sources),
+            emoji: clean(box.emoji),
+          };
+        }),
       };
     // Kept when empty: an empty ad is a free place, which `adShown` keeps
     // out of the mail but the canvas shows, for loading or filling in.
@@ -537,15 +560,7 @@ function toFieldProps(block: NewsletterBlock, index: number): Props {
         title: block.title,
         field: block.field,
         collapsed: block.collapsed === true,
-        boxes: block.boxes.map(box => ({
-          label: box.label,
-          zips: box.zips.join(', '),
-          emoji: box.emoji,
-          title: box.title,
-          text: fromLines(box.text),
-          gemeinde: box.gemeinde ?? '',
-          sources: box.sources?.map(source => ({ ...source })) ?? [],
-        })),
+        boxes: block.boxes.map(boxProps),
       };
     case 'questionResult':
       return {
@@ -562,6 +577,31 @@ function toFieldProps(block: NewsletterBlock, index: number): Props {
     case 'ad':
       return { id, ...adProps(block) };
   }
+}
+
+/**
+ * A box as Puck holds it. The crest's size goes with the address it was
+ * measured from (`crestSizedFor`), as an ad's picture does: an address typed
+ * over by hand must not go out with the old crest's proportions.
+ */
+export function boxProps(box: CommunityBox): Props {
+  return {
+    label: box.label,
+    zips: box.zips.join(', '),
+    title: box.title,
+    color: box.color ?? '',
+    crestUrl: box.crestUrl ?? '',
+    crestWidth: box.crestWidth,
+    crestHeight: box.crestHeight,
+    crestSizedFor:
+      box.crestWidth && box.crestHeight ? (box.crestUrl ?? '') : '',
+    href: box.href ?? '',
+    text: fromLines(box.text),
+    gemeinde: box.gemeinde ?? '',
+    sources: box.sources?.map(source => ({ ...source })) ?? [],
+    // Not a field any more; carried so an older box keeps it until saved.
+    emoji: box.emoji,
+  };
 }
 
 /** An ad's fields as Puck holds them, also for a booking just loaded. */

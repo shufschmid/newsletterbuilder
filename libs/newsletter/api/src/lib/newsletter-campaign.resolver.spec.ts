@@ -31,6 +31,7 @@ const campaign = {
   document,
   blockCount: 2,
   status: NewsletterCampaignStatus.active,
+  template: false,
   createdAt: new Date('2026-10-01'),
   modifiedAt: new Date('2026-10-02'),
   mailchimpCampaignId: null,
@@ -177,11 +178,11 @@ describe('NewsletterCampaignResolver', () => {
     expect(body.data.newsletterCampaigns).toEqual([
       { id: 'campaign-1', status: 'active' },
     ]);
-    expect(campaigns.list).toHaveBeenLastCalledWith(false);
+    expect(campaigns.list).toHaveBeenLastCalledWith(false, false);
 
     await gql(`query { newsletterCampaigns(includeArchived: true) { id } }`);
 
-    expect(campaigns.list).toHaveBeenLastCalledWith(true);
+    expect(campaigns.list).toHaveBeenLastCalledWith(true, false);
   });
 
   it('archives and restores a campaign instead of deleting it', async () => {

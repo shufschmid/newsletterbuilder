@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { InterestCategory, MergeTag } from '@wepublish/newsletter/email';
+import { crestIndex, gemeindeKey } from '@wepublish/newsletter/email';
 import { SyncProviderSettingsService } from '@wepublish/settings/api';
 import {
   CampaignFields,
@@ -13,6 +14,8 @@ import {
   fetchMergeFields,
   findReusableDraft,
   findStoredFile,
+  ListedFile,
+  listImageFiles,
   MailchimpError,
   setCampaignHtml,
   StoredFile,
@@ -22,6 +25,12 @@ import {
 
 /** Where the ads' pictures go in Mailchimp's file manager. */
 export const AD_IMAGE_FOLDER = 'Newsletter-Anzeigen';
+
+/**
+ * How long the file manager's crests are kept in memory: a crest Bajour
+ * uploads for a new Gemeinde is found at the latest this much later.
+ */
+const CREST_TTL = 10 * 60 * 1000;
 
 interface MailchimpConfig {
   apiKey: string;
@@ -169,6 +178,102 @@ export class NewsletterMailchimpService {
         error: cause instanceof Error ? cause.message : String(cause),
       };
     }
+  }
+
+  private crestFiles?: {
+    apiKey: string;
+    at: number;
+    index: Promise<Map<string, ListedFile>>;
+  };
+
+  /**
+   * The file manager's pictures by the Gemeinde they are the crest of
+   * (`crestIndex`), read once per key and `CREST_TTL`. A failed read is
+   * asked again next time.
+   */
+  private crestsOf(apiKey: string): Promise<Map<string, ListedFile>> {
+    const held = this.crestFiles;
+
+    if (held?.apiKey === apiKey && Date.now() - held.at < CREST_TTL) {
+      return held.index;
+    }
+
+    const index = listImageFiles(apiKey).then(({ files, capped }) => {
+      if (capped) {
+        this.logger.warn(
+          `Mailchimp's file manager has more than the ${files.length} pictures read; crests among the rest are not found`
+        );
+      }
+
+      return crestIndex(files);
+    });
+    const entry = { apiKey, at: Date.now(), index };
+
+    this.crestFiles = entry;
+    index.catch(() => {
+      if (this.crestFiles === entry) {
+        this.crestFiles = undefined;
+      }
+    });
+
+    return index;
+  }
+
+  /**
+   * The Gemeinden's crests in Mailchimp's file manager, by the name or slug
+   * asked for; one not found is left out. Bajour uploads a crest there,
+   * named after its Gemeinde, for every Gemeinde it reports on, so a
+   * Gemeinde new to the Dorfkönig finds its crest without anybody adding it
+   * (`crestKey` says how names are matched). Empty without a Mailchimp
+   * integration or when Mailchimp fails: the crest is only missing then,
+   * which the editor points out, so this never throws.
+   */
+  async crests(names: string[]): Promise<Map<string, StoredFile>> {
+    const found = new Map<string, StoredFile>();
+    const asked = [...new Set(names.map(name => name.trim()))].filter(
+      name => gemeindeKey(name) !== ''
+    );
+
+    if (!asked.length) {
+      return found;
+    }
+
+    try {
+      const config = await this.config();
+
+      if (!config) {
+        return found;
+      }
+
+      const index = await this.crestsOf(config.apiKey);
+
+      for (const name of asked) {
+        const file = index.get(gemeindeKey(name));
+
+        // The crest goes into the mail as an <img>, which wants https.
+        if (file?.url.startsWith('https://')) {
+          found.set(name, {
+            name: file.name,
+            url: file.url,
+            width: file.width,
+            height: file.height,
+          });
+        }
+      }
+    } catch (cause) {
+      this.logger.warn(
+        `Crests not looked up in Mailchimp: ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`
+      );
+    }
+
+    return found;
+  }
+
+  /** One Gemeinde's crest, by name or slug (`crests`). */
+  async findCrest(gemeinde: string): Promise<StoredFile | undefined> {
+    return (await this.crests([gemeinde])).get(gemeinde.trim());
   }
 
   private folder?: { apiKey: string; id: Promise<number> };

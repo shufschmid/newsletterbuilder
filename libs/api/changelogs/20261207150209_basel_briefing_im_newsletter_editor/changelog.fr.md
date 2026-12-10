@@ -6,7 +6,7 @@ lead: L’éditeur de newsletter de Bajour a une nouvelle catégorie « Basel Br
 Les blocs se trouvent dans la catégorie **Basel Briefing**. Ils reprennent la
 mise en page du Basel Briefing.
 
-**Basler*in des Tages** et **Das Nützliche zum Schluss** affichent chacun un
+**Basler\*in des Tages** et **Das Nützliche zum Schluss** affichent chacun un
 article planifié portant le tag du même nom. S’il n’y en a pas, le bloc est un
 espace réservé. Remplissez à droite le nom ou le titre, l’image et le texte,
 puis **Créer l’article** le crée. Il paraît à 6 h. Une fois l’article
@@ -49,6 +49,24 @@ encadrés de leurs communes les messages que la rédaction a cochés dans le
 Dorfkönig. L’état de vérification de chaque message est indiqué. Si vous avez
 déjà rédigé un encadré, l’éditeur demande avant de l’écraser.
 
+Chaque encadré se présente comme jusqu’ici dans le Basel Briefing, sans ligne
+de séparation au-dessus : « News aus … » dans la couleur de la commune, avec
+ses armoiries à côté et un lien vers la page de la commune sur Bajour, puis un
+point par message et une ligne finale avec trois petites armoiries. Le bloc
+contient toutes les communes que propose le Dorfkönig, actuellement Aesch,
+Allschwil, Arlesheim, Binningen, Bottmingen, Münchenstein, Muttenz, Pratteln,
+Reinach et Riehen. Quand le Dorfkönig ajoute une commune, elle reçoit son
+propre encadré. Les codes postaux viennent du Dorfkönig ; s’il en envoie, ils
+remplacent ceux de l’encadré, sinon ceux saisis restent. Un encadré sans code
+postal n’est pas envoyé ; vous pouvez les compléter à la main dans le bloc.
+L’éditeur cherche les armoiries dans Mailchimp d’après le nom de la commune,
+pour chaque encadré qui n’en a pas, y compris ceux ajoutés à la main. S’il
+n’en trouve pas, il le signale et vous pouvez saisir vous-même l’URL de
+l’image. À la création d’une édition,
+l’éditeur place déjà les messages du jour dans les encadrés. Une édition
+dupliquée ne reprend pas les messages de l’ancien jour ; les encadrés rédigés
+à la main sont conservés.
+
 **Articles Bajour du jour** présente les articles depuis la dernière édition
 sous forme de teasers, deux par ligne, l’un sous l’autre sur un téléphone. À
 l’insertion, la liste contient tous les articles publiés depuis 6 h le jour de
@@ -81,6 +99,24 @@ annonces** reprend l’état le plus récent ; une annonce inchangée garde vos
 corrections. Les images sont stockées dans le gestionnaire de fichiers de
 Mailchimp. Si le système publicitaire est injoignable, la newsletter contient
 un emplacement libre, que vous remplissez à la main ; **Copier l’image vers
-Mailchimp** enregistre son image. Un emplacement libre n’est pas envoyé.
+Mailchimp** enregistre son image. Un emplacement libre n’est pas envoyé. Le
+système publicitaire peut montrer aux annonceurs le même rendu en aperçu : la
+newsletter le dessine pour lui.
 
 Ces blocs n’existent que dans l’éditeur de Bajour.
+
+Les **modèles** existent dans chaque éditeur de newsletter. Dans la vue
+d’ensemble, vous passez des **numéros** aux **modèles**. Un modèle comme
+« Basel Briefing », « FCB-Briefing », « Fasnacht-Briefing » ou « Inside-Mail »
+se crée avec **Nouveau modèle** et se met en forme dans l’éditeur habituel,
+avec les blocs que contient chaque numéro de ce format. **Enregistrer comme
+modèle** fait d’un numéro un modèle, sans la date dans son nom. Ce qui
+n’appartient qu’à un jour reste à sa place, vide : emplacements publicitaires,
+encadrés de communes, logo météo, salutation, brèves, articles du jour et
+résultat de la question du jour. Pour un nouveau numéro, vous choisissez le
+modèle, et le titre est proposé avec la date du numéro. Le numéro reprend les
+blocs du modèle sans le contenu d’un jour précédent, l’éditeur y place les
+annonces et les nouvelles des communes du jour et complète le reste du contenu
+du jour à la première ouverture. Ce que vous enregistrez dans le modèle
+lui-même y reste. Les modèles ne sont jamais transférés vers Mailchimp. Chaque
+média a ses propres modèles.

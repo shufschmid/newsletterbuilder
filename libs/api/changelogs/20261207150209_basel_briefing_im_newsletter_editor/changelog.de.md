@@ -6,7 +6,7 @@ lead: Der Newsletter-Editor von Bajour hat eine neue Kategorie «Basel Briefing�
 Die Blöcke findest du in der Kategorie **Basel Briefing**. Gestaltet sind sie
 wie im Basel Briefing.
 
-**Basler*in des Tages** und **Das Nützliche zum Schluss** zeigen je einen
+**Basler\*in des Tages** und **Das Nützliche zum Schluss** zeigen je einen
 Artikel mit dem gleichnamigen Tag, der noch auf «pending» steht. Gibt es
 keinen, ist der Block ein Platzhalter. Du füllst rechts Name bzw. Titel, Bild
 und Text aus, und **Artikel erstellen** legt den Artikel an. Er erscheint um
@@ -49,6 +49,23 @@ für den Newsletter angekreuzt hat, in die Boxen ihrer Gemeinden. Der Stand der
 Prüfung jeder Meldung steht als Hinweis dabei. Hast du eine Box schon selbst
 geschrieben, fragt der Editor, bevor er sie überschreibt.
 
+Jede Gemeindebox sieht aus wie im bisherigen Basel Briefing, ohne Trennlinie
+darüber: «News aus …» in der Farbe der Gemeinde mit dem Wappen rechts daneben,
+verlinkt auf die Gemeindeseite von Bajour, darunter eine Meldung pro
+Aufzählungspunkt und eine Schlusszeile mit drei kleinen Wappen. Der Block
+enthält alle Gemeinden, die der Dorfkönig anbietet, zurzeit Aesch, Allschwil,
+Arlesheim, Binningen, Bottmingen, Münchenstein, Muttenz, Pratteln, Reinach und
+Riehen. Meldet der Dorfkönig eine neue Gemeinde, bekommt sie eine eigene Box.
+Die Postleitzahlen liefert der Dorfkönig; schickt er welche, ersetzen sie
+die der Box, sonst bleiben die eingetragenen stehen. Ohne Postleitzahl wird
+eine Box nicht verschickt, du kannst sie im Block von Hand ergänzen. Das
+Wappen sucht der Editor in Mailchimp unter dem Namen der Gemeinde, für jede
+Box ohne Wappen, auch eine von Hand hinzugefügte. Findet er keines, weist er
+darauf hin, und du kannst die Bild-URL selbst eintragen. Beim Erstellen einer Ausgabe
+füllt der Editor die Meldungen des Tages schon in die Boxen. Eine duplizierte
+Ausgabe übernimmt die Meldungen des alten Tages nicht, von Hand geschriebene
+Boxen schon.
+
 **Bajour-Artikel des Tages** zeigt die Artikel seit der letzten Ausgabe als
 Teaser, zwei pro Zeile, auf dem Handy untereinander. Beim Einfügen stehen in
 der Liste alle Artikel, die seit 6 Uhr der letzten Ausgabe publiziert wurden
@@ -81,6 +98,23 @@ Stand. Eine unveränderte Anzeige bleibt dabei samt deinen Korrekturen. Die
 Bilder liegen im Mailchimp-Dateimanager. Ist die Anzeigen-Verwaltung nicht
 erreichbar, steht ein freier Anzeigenplatz im Newsletter. Du füllst ihn von
 Hand aus, **Bild zu Mailchimp übernehmen** speichert das Bild. Ein freier Platz
-wird nicht verschickt.
+wird nicht verschickt. Die Anzeigen-Verwaltung kann den Werbekunden dieselbe
+Darstellung als Vorschau zeigen: Der Newsletter zeichnet sie für sie.
 
 Die Blöcke gibt es nur im Editor von Bajour.
+
+**Vorlagen** gibt es in jedem Newsletter-Editor. In der Übersicht wechselst
+du zwischen **Ausgaben** und **Vorlagen**. Eine Vorlage wie «Basel Briefing»,
+«FCB-Briefing», «Fasnacht-Briefing» oder «Inside-Mail» legst du mit **Neue
+Vorlage** an und gestaltest sie im normalen Editor mit den Blöcken, die jede
+Ausgabe dieses Formats hat. **Als Vorlage speichern** macht aus einer Ausgabe
+eine Vorlage und lässt das Datum im Namen weg. Was nur zu einem Tag gehört,
+bleibt dabei leer an seiner Stelle: Anzeigenplätze, Gemeindeboxen, Wetterlogo,
+Begrüssung, Kurz-News, Artikel des Tages und Resultat der Frage des Tages. Bei
+einer neuen Ausgabe wählst du die Vorlage aus, der Titel wird mit dem Datum
+der Ausgabe vorgeschlagen. Die Ausgabe übernimmt die Blöcke der Vorlage ohne
+Inhalte eines früheren Tages, der Editor setzt die Anzeigen und
+Gemeindenachrichten des Tages ein und füllt beim ersten Öffnen die übrigen
+Inhalte des Tages. Was du in der Vorlage selbst speicherst, bleibt dort
+stehen. Vorlagen werden nie zu Mailchimp übertragen. Jedes Medium hat seine
+eigenen Vorlagen.

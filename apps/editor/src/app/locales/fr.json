@@ -6517,14 +6517,17 @@
         "briefing": "Basel Briefing"
       },
       "community": {
-        "heading": "Titre",
+        "heading": "Titre au-dessus de chaque encadré (souvent vide)",
         "view": "Affichage dans l’éditeur",
         "expanded": "Déplié",
         "collapsed": "Replié",
         "boxes": "Communes",
         "label": "Commune",
-        "zips": "Codes postaux (séparés par des virgules)",
-        "title": "Accroche en gras",
+        "zips": "Codes postaux (séparés par des virgules ; ceux envoyés par le Dorfkönig les remplacent)",
+        "title": "Titre de l’encadré (vide : «News aus …»)",
+        "crestUrl": "Armoiries (URL de l’image ; si vide, recherchées dans Mailchimp au chargement des suggestions)",
+        "color": "Couleur",
+        "href": "Lien des armoiries (vide : page du tag de la commune)",
         "text": "Texte",
         "unnamed": "Nouvelle commune",
         "emptyBox": "vide, non envoyée",
@@ -6553,7 +6556,9 @@
         "reportStatus_one": "{{count}} {{status}}",
         "reportStatus_other": "{{count}} {{status}}",
         "fromDorfkoenig": "Dorfkönig : {{reports}}",
-        "noZips": "pas de code postal, pas envoyé"
+        "noZips": "pas de code postal, pas envoyé",
+        "noCrest": "armoiries manquantes",
+        "noCrestHint": "Cette commune n’a pas encore d’armoiries : saisir l’adresse https de l’image dans «Armoiries (URL de l’image)»."
       },
       "condition": {
         "always": "Toujours afficher (aucune condition)",
@@ -6604,6 +6609,10 @@
       "editor": {
         "back": "Retour à l’aperçu général",
         "createdAt": "Campagne créée à {{time}}.",
+        "dayFilling": "Chargement des contenus du jour …",
+        "dayFilled": "Contenus du jour chargés – veuillez vérifier et enregistrer.",
+        "dayFilledPartly_one": "Contenus du jour chargés – veuillez vérifier et enregistrer. {{count}} bloc n’a pas pu être chargé.",
+        "dayFilledPartly_other": "Contenus du jour chargés – veuillez vérifier et enregistrer. {{count}} blocs n’ont pas pu être chargés.",
         "loading": "Chargement …",
         "notPushed": "Pas transféré vers Mailchimp",
         "notSaved": "Non enregistré",
@@ -6643,7 +6652,22 @@
         "name": "Titre",
         "openDraft": "Brouillon Mailchimp",
         "title": "Newsletters",
-        "titlePlaceholder": "Titre du numéro, p. ex. Newsletter 21.8.26"
+        "titlePlaceholder": "p. ex. Newsletter 21.8.26",
+        "issueTitle": "Titre du numéro",
+        "view": "Affichage",
+        "issues": "Numéros",
+        "templates": "Modèles",
+        "template": "Modèle",
+        "noTemplate": "Numéro vide",
+        "saveAsTemplate": "Enregistrer comme modèle"
+      },
+      "template": {
+        "badge": "Modèle",
+        "createNew": "Nouveau modèle",
+        "notPublished": "Les modèles ne sont pas publiés. Les nouveaux numéros sont créés à partir d’eux.",
+        "saved": "Modèle enregistré",
+        "titlePlaceholder": "p. ex. Basel Briefing",
+        "name": "Nom du modèle"
       },
       "mergeTags": {
         "fields": "Champs de contact",

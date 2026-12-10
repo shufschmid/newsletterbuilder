@@ -25,6 +25,7 @@ import type {
 import {
   INLINE_LINK,
   INTEREST_NAME,
+  MAX_ZIPS,
   MERGE_TAG_HREF,
   MERGE_TAG_NAME,
 } from '@wepublish/newsletter/email';
@@ -156,7 +157,6 @@ function asList(value: unknown, path: string, max: number): unknown[] {
 const MAX_ITEMS = 50;
 const MAX_ANSWERS = 20;
 const MAX_BOXES = 50;
-const MAX_ZIPS = 50;
 
 /** A picture's size in pixels, or nothing; only used for its aspect ratio. */
 function asDimension(value: unknown, path: string): number | undefined {
@@ -176,13 +176,53 @@ function asDimension(value: unknown, path: string): number | undefined {
   return value;
 }
 
-/** The emoji, bold lead-in and prose a Kurz-News and a Gemeinde box share. */
+/**
+ * The emoji, bold lead-in and prose a Kurz-News and a Gemeinde box share. A
+ * Gemeinde box no longer draws its emoji, but older ones still carry it.
+ */
 function asNewsLine(raw: Record<string, unknown>, path: string) {
   return {
     emoji: asString(raw.emoji ?? '', `${path}.emoji`, { max: 20 }),
     title: asString(raw.title ?? '', `${path}.title`, { max: 300 }),
     text: asProseArray(raw.text ?? [], `${path}.text`),
   };
+}
+
+/**
+ * A Gemeinde box's look: its colour, crest and the crest's link. The crest is
+ * an address rather than a media-library image because Bajour's crests sit in
+ * Mailchimp's file manager. Every field is optional, so boxes written before
+ * the crests still load.
+ */
+function asCrest(raw: Record<string, unknown>, path: string) {
+  const color =
+    isBlank(raw.color) ? undefined : (
+      asString(raw.color, `${path}.color`, { max: 7 })
+    );
+
+  if (color !== undefined && !HEX_COLOR.test(color)) {
+    fail(`${path}.color`, 'muss eine Farbe wie #FF0000 sein');
+  }
+
+  return {
+    color,
+    crestUrl:
+      isBlank(raw.crestUrl) ? undefined : (
+        asImageUrl(raw.crestUrl, `${path}.crestUrl`)
+      ),
+    crestWidth: asCrestSize(raw.crestWidth, `${path}.crestWidth`),
+    crestHeight: asCrestSize(raw.crestHeight, `${path}.crestHeight`),
+    href: isBlank(raw.href) ? undefined : asUrl(raw.href, `${path}.href`),
+  };
+}
+
+/** A crest's measured size, only used for its aspect ratio. */
+function asCrestSize(value: unknown, path: string): number | undefined {
+  const size = asDimension(value, path);
+
+  return size !== undefined && size > 4000 ?
+      fail(path, 'muss eine ganze Zahl zwischen 1 und 4000 sein')
+    : size;
 }
 
 /**
@@ -499,6 +539,7 @@ function parseBlockBody(
           (entry, index) => {
             const at = `${path}.boxes[${index}]`;
             const box = asRecord(entry, at);
+            const line = asNewsLine(box, at);
 
             return {
               label: asString(box.label ?? '', `${at}.label`, { max: 100 }),
@@ -518,7 +559,11 @@ function parseBlockBody(
                   return value;
                 }
               ),
-              ...asNewsLine(box, at),
+              title: line.title,
+              text: line.text,
+              // Legacy: kept when there, never drawn, never written anew.
+              emoji: line.emoji || undefined,
+              ...asCrest(box, at),
               gemeinde:
                 isBlank(box.gemeinde) ? undefined : (
                   asString(box.gemeinde, `${at}.gemeinde`, { max: 100 })

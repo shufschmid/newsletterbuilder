@@ -6517,14 +6517,17 @@
         "briefing": "Basel Briefing"
       },
       "community": {
-        "heading": "Überschrift",
+        "heading": "Überschrift über jeder Box (meist leer)",
         "view": "Ansicht im Editor",
         "expanded": "Ausgeklappt",
         "collapsed": "Eingeklappt",
         "boxes": "Gemeinden",
         "label": "Gemeinde",
-        "zips": "Postleitzahlen (mit Komma getrennt)",
-        "title": "Fetter Einstieg",
+        "zips": "Postleitzahlen (mit Komma getrennt; schickt der Dorfkönig welche, ersetzen sie diese)",
+        "title": "Überschrift der Box (leer: «News aus …»)",
+        "crestUrl": "Wappen (Bild-URL; fehlt es, wird es beim Laden der Vorschläge in Mailchimp gesucht)",
+        "color": "Farbe",
+        "href": "Link des Wappens (leer: Tag-Seite der Gemeinde)",
         "text": "Text",
         "unnamed": "Neue Gemeinde",
         "emptyBox": "leer, wird nicht verschickt",
@@ -6553,7 +6556,9 @@
         "reportStatus_one": "{{count}} {{status}}",
         "reportStatus_other": "{{count}} {{status}}",
         "fromDorfkoenig": "Dorfkönig: {{reports}}",
-        "noZips": "keine PLZ, wird nicht verschickt"
+        "noZips": "keine PLZ, wird nicht verschickt",
+        "noCrest": "Wappen fehlt",
+        "noCrestHint": "Diese Gemeinde hat noch kein Wappen: im Feld «Wappen (Bild-URL)» die https-Adresse des Bildes eintragen."
       },
       "condition": {
         "always": "Immer anzeigen (keine Bedingung)",
@@ -6604,6 +6609,10 @@
       "editor": {
         "back": "Zurück zur Übersicht",
         "createdAt": "Kampagne erstellt um {{time}}.",
+        "dayFilling": "Tagesinhalte werden geladen …",
+        "dayFilled": "Tagesinhalte geladen – bitte prüfen und speichern.",
+        "dayFilledPartly_one": "Tagesinhalte geladen – bitte prüfen und speichern. {{count}} Block konnte nicht geladen werden.",
+        "dayFilledPartly_other": "Tagesinhalte geladen – bitte prüfen und speichern. {{count}} Blöcke konnten nicht geladen werden.",
         "loading": "Wird geladen …",
         "notPushed": "Nicht an Mailchimp übertragen",
         "notSaved": "Nicht gespeichert",
@@ -6643,7 +6652,22 @@
         "name": "Titel",
         "openDraft": "Mailchimp-Entwurf",
         "title": "Newsletter",
-        "titlePlaceholder": "Titel der Ausgabe, z.B. Newsletter 21.8.26"
+        "titlePlaceholder": "z.B. Newsletter 21.8.26",
+        "issueTitle": "Titel der Ausgabe",
+        "view": "Ansicht",
+        "issues": "Ausgaben",
+        "templates": "Vorlagen",
+        "template": "Vorlage",
+        "noTemplate": "Leere Ausgabe",
+        "saveAsTemplate": "Als Vorlage speichern"
+      },
+      "template": {
+        "badge": "Vorlage",
+        "createNew": "Neue Vorlage",
+        "notPublished": "Vorlagen werden nicht veröffentlicht. Neue Ausgaben werden aus ihnen erstellt.",
+        "saved": "Vorlage gespeichert",
+        "titlePlaceholder": "z.B. Basel Briefing",
+        "name": "Name der Vorlage"
       },
       "mergeTags": {
         "fields": "Kontaktfelder",

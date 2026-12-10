@@ -38,6 +38,12 @@ export class NewsletterCampaign {
   @Field(() => NewsletterCampaignStatus)
   status!: NewsletterCampaignStatus;
 
+  @Field({
+    description:
+      'A format new issues start from (createNewsletterCampaign templateId); never published.',
+  })
+  template!: boolean;
+
   @Field({ nullable: true })
   mailchimpCampaignId?: string;
 
@@ -133,6 +139,26 @@ export class CreateNewsletterCampaignArgs {
 
   @Field(() => GraphQLJSONObject, { nullable: true })
   document?: Record<string, unknown>;
+
+  @Field({
+    nullable: true,
+    description:
+      "The template whose blocks the issue starts from, with the day's ads and Gemeinde news put in. Ignored when a document is given.",
+  })
+  templateId?: string;
+}
+
+@ArgsType()
+export class CreateNewsletterTemplateArgs {
+  @Field()
+  title!: string;
+
+  @Field({
+    nullable: true,
+    description:
+      "An issue or template whose blocks the template copies, without the day's ads and Gemeinde texts.",
+  })
+  fromId?: string;
 }
 
 @ArgsType()
@@ -254,6 +280,24 @@ export class NewsletterAds {
 
 @ObjectType({ description: "A picture in Mailchimp's file manager." })
 export class NewsletterStoredImage {
+  @Field()
+  url!: string;
+
+  @Field(() => Int, { nullable: true })
+  width?: number;
+
+  @Field(() => Int, { nullable: true })
+  height?: number;
+}
+
+@ObjectType({
+  description:
+    "A Gemeinde's crest found in Mailchimp's file manager by its name.",
+})
+export class NewsletterCrest {
+  @Field({ description: 'The name or slug it was asked for.' })
+  name!: string;
+
   @Field()
   url!: string;
 

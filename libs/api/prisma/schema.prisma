@@ -2094,7 +2094,11 @@ model NewsletterCampaign {
   mailchimpCampaignId    String?
   mailchimpCampaignWebId Int?
 
+  /// A format new issues start from («Basel Briefing», …); never published.
+  template Boolean @default(false)
+
   @@index([modifiedAt(sort: Desc)])
+  @@index([template, modifiedAt(sort: Desc)])
   @@map("newsletter_campaigns")
 }
 

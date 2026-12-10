@@ -33,6 +33,7 @@ import { isMailHref } from './article-body';
 import type { MergeCondition } from './merge-tags';
 import { conditionTags } from './merge-tags';
 import { linkStyle, renderLines, renderParagraphs } from './inline';
+import { communityHref, communityTitle } from './community';
 import { theme } from './theme';
 
 /**
@@ -373,10 +374,27 @@ export interface CommunityBox {
   label: string;
   /** The postcodes it goes to, matched against the block's merge field. */
   zips: string[];
-  emoji: string;
+  /** The heading, «News aus <label>» when empty (`communityTitle`). */
   title: string;
-  /** Prose lines (`inline.tsx` markup), one paragraph each. */
+  /** Prose lines (`inline.tsx` markup), one bullet each: one per report. */
   text: string[];
+  /** The heading's and the overlines' colour, `#rrggbb`. */
+  color?: string;
+  /** The Gemeinde's crest, an https picture. */
+  crestUrl?: string;
+  /**
+   * The crest's size as measured, for its aspect ratio only; tied to
+   * `crestUrl`. Unknown, the crest is drawn by its width alone.
+   */
+  crestWidth?: number;
+  crestHeight?: number;
+  /** What the crest links to; empty, the Gemeinde's tag page (`communityHref`). */
+  href?: string;
+  /**
+   * The lead-in emoji of the layout before the crests. Still read so older
+   * documents load, never drawn.
+   */
+  emoji?: string;
   /** The Gemeinde's Dorfkönig slug, so suggestions find their box. */
   gemeinde?: string;
   /** The Dorfkönig reports the text was made from; only the editor shows them. */
@@ -1158,7 +1176,7 @@ function UsefulCard({
   );
 }
 
-/** «🏙️ **Titel:** Text», the line a Kurz-News and a Gemeinde box share. */
+/** «🏙️ **Titel:** Text», a Kurz-News line. */
 function NewsLine({
   emoji,
   title,
@@ -1370,10 +1388,73 @@ export function shownBoxes(block: CommunityBlock): CommunityBox[] {
   );
 }
 
+const community = theme.community;
+const NBSP = ' ';
+
 /**
- * One Gemeinde box as it reaches a subscriber: the block's heading, then the
- * news line. Every box repeats the heading because each one is conditional on
- * its own — a heading outside them would reach subscribers no box is for.
+ * A crest's size at `width`, the height from its measured aspect ratio.
+ * The heading's crest is 100px wide unless that would make it taller than
+ * `crest.maxHeight`; then it is that tall and narrower. Unmeasured, only the
+ * width is known and the height is left to the picture.
+ */
+export function crestSize(
+  box: Pick<CommunityBox, 'crestWidth' | 'crestHeight'>,
+  width: number,
+  maxHeight = Number.POSITIVE_INFINITY
+): { width: number; height?: number } {
+  if (!box.crestWidth || !box.crestHeight) {
+    return { width };
+  }
+
+  const height = (width * box.crestHeight) / box.crestWidth;
+
+  return height > maxHeight ?
+      {
+        width: Math.round((maxHeight * box.crestWidth) / box.crestHeight),
+        height: maxHeight,
+      }
+    : { width, height: Math.round(height) };
+}
+
+/** The crest as an `<img>`; the attributes too, since Word sizes by them. */
+function Crest({
+  box,
+  size,
+  style,
+  align,
+}: {
+  box: CommunityBox;
+  size: { width: number; height?: number };
+  style?: CSSProperties;
+  align?: 'right';
+}) {
+  return (
+    <Img
+      src={box.crestUrl}
+      alt={`Gemeindewappen von ${box.label.trim() || box.title.trim()}`}
+      width={size.width}
+      height={size.height}
+      // Not in React's types for <img>, but what Word floats by.
+      {...(align ? ({ align } as Record<string, string>) : {})}
+      style={{
+        display: 'inline',
+        width: `${size.width}px`,
+        height: size.height ? `${size.height}px` : 'auto',
+        border: 0,
+        ...style,
+      }}
+    />
+  );
+}
+
+/**
+ * One Gemeinde box as it reaches a subscriber, as Bajour has sent them: the
+ * block's heading if it has one, «News aus …» in the Gemeinde's colour with
+ * the crest floated right and linked to the tag page, one bullet per report,
+ * and the closing line «‾‾‾‾ 🛡🛡🛡 ‾‾‾‾». No rule above it: the closing line
+ * already ends the box before. Every box repeats the block's heading because
+ * each one is conditional on its own — anything outside them would reach
+ * subscribers no box is for.
  */
 export function CommunityBoxView({
   block,
@@ -1383,41 +1464,109 @@ export function CommunityBoxView({
   box: CommunityBox;
 }) {
   const gutter = block.gutter ?? DEFAULT_GUTTER.community;
+  const color = box.color ?? community.color;
+  // Derived when drawn rather than when saved, so a renamed box follows.
+  const heading = box.title.trim() || communityTitle(box.label);
+  const href = box.href?.trim() || communityHref(box.label);
+  const lines = box.text.filter(line => line.trim() !== '');
+  const crest =
+    box.crestUrl ?
+      <Crest
+        box={box}
+        size={crestSize(
+          box,
+          community.crest.heading,
+          community.crest.maxHeight
+        )}
+        align="right"
+        style={{ float: 'right', margin: community.crest.margin }}
+      />
+    : null;
+  const overline = (
+    <strong style={{ color, fontSize: briefing.size.body }}>
+      {community.overline}
+    </strong>
+  );
+  const small = crestSize(box, community.crest.closing);
 
   return (
     <PaddedBlock gutter={gutter}>
       {block.title.trim() ?
-        <EmailHeading
-          as="h3"
+        <BriefingHeading
+          text={block.title}
+          align="left"
+        />
+      : null}
+      <EmailHeading
+        as="h2"
+        style={{
+          // The space to the box before, which only this margin keeps.
+          margin: `${community.spacing}px 0 0 0`,
+          fontFamily: briefing.font,
+          fontSize: community.headingSize,
+          fontWeight: 700,
+          lineHeight: briefing.lineHeight,
+          textAlign: 'left',
+          color: briefing.text,
+        }}
+      >
+        {crest && href ?
+          <Link
+            href={href}
+            style={linkStyle(briefing.link, false)}
+          >
+            {crest}
+          </Link>
+        : crest}
+        {/* The underline on the coloured text, so it takes its colour. */}
+        <span style={{ color, ...linkStyle(color) }}>{heading}</span>
+      </EmailHeading>
+      {lines.length ?
+        // In the heading's cell, as in the template: a table around the
+        // list would not flow beside the floated crest.
+        <ul
           style={{
-            margin: `0 0 ${briefing.gap} 0`,
-            fontFamily: briefing.font,
-            fontSize: briefing.size.heading,
-            fontWeight: 700,
-            lineHeight: briefing.lineHeight,
-            color: briefing.text,
+            ...briefingText,
+            margin: `${briefing.gap} 0 0 0`,
+            paddingLeft: briefing.indent,
           }}
         >
-          {block.title}
-        </EmailHeading>
+          {lines.map((line, index) => (
+            <li
+              key={index}
+              style={{ marginTop: index === 0 ? 0 : sectionGap }}
+            >
+              {renderLines([line], { linkColor: briefing.link })}
+            </li>
+          ))}
+        </ul>
       : null}
-      <EmailText style={briefingText}>
-        <NewsLine
-          emoji={box.emoji}
-          title={box.title}
-          text={box.text.slice(0, 1)}
-        />
+      <EmailText
+        style={{
+          ...briefingText,
+          // Below the floated crest even when the bullets are shorter.
+          clear: 'both',
+          marginTop: briefing.gap,
+          textAlign: 'center',
+        }}
+      >
+        {overline}
+        {NBSP}
+        {box.crestUrl ?
+          <>
+            {[0, 1, 2].map(index => (
+              <Crest
+                key={index}
+                box={box}
+                size={small}
+                style={{ margin: 0, verticalAlign: 'middle' }}
+              />
+            ))}
+            {NBSP}
+          </>
+        : null}
+        {overline}
       </EmailText>
-      {/* A Gemeinde often has several reports: the first carries the
-          lead-in, every further one is a paragraph of its own. */}
-      {box.text.slice(1).map((line, index) => (
-        <EmailText
-          key={index}
-          style={{ ...briefingText, marginTop: briefing.gap }}
-        >
-          {renderLines([line], { linkColor: briefing.link })}
-        </EmailText>
-      ))}
     </PaddedBlock>
   );
 }

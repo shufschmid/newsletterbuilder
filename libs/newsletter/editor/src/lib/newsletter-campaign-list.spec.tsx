@@ -19,6 +19,7 @@ const campaign = (id: string, title: string, status: string) => ({
   createdAt: '2026-10-01T00:00:00.000Z',
   modifiedAt: '2026-10-02T00:00:00.000Z',
   blockCount: 2,
+  template: false,
   mailchimpCampaignWebId: null,
   mailchimpEditUrl: null,
 });
@@ -29,15 +30,25 @@ const archived = campaign('campaign-2', 'Ausgabe 0', 'archived');
 const list = (includeArchived: boolean, campaigns: object[]) => ({
   request: {
     query: NewsletterCampaignsDocument,
-    variables: { includeArchived },
+    variables: { includeArchived, templates: false },
   },
   result: { data: { newsletterCampaigns: campaigns } },
 });
 
+// The create form's template choices, asked for on every load and refetch.
+const templateChoices: MockedResponse = {
+  request: {
+    query: NewsletterCampaignsDocument,
+    variables: { includeArchived: false, templates: true },
+  },
+  result: { data: { newsletterCampaigns: [] } },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+};
+
 const renderWith = (mocks: MockedResponse[]) =>
   render(
     <ThemeProvider theme={createTheme({ cssVariables: true })}>
-      <MockedProvider mocks={mocks}>
+      <MockedProvider mocks={[...mocks, templateChoices]}>
         <MemoryRouter>
           <NewsletterCampaignList />
         </MemoryRouter>
@@ -117,7 +128,7 @@ describe('NewsletterCampaignList', () => {
     render(
       <ThemeProvider theme={createTheme({ cssVariables: true })}>
         <AuthContext.Provider value={sessionWithPermissions}>
-          <MockedProvider mocks={[list(false, [])]}>
+          <MockedProvider mocks={[list(false, []), templateChoices]}>
             <MemoryRouter>
               <NewsletterCampaignList />
             </MemoryRouter>
@@ -127,7 +138,7 @@ describe('NewsletterCampaignList', () => {
     );
 
     expect(
-      screen.getByRole('textbox', { name: 'newsletter.list.titlePlaceholder' })
+      screen.getByRole('textbox', { name: 'newsletter.list.issueTitle' })
     ).toBeTruthy();
   });
 });

@@ -3841,6 +3841,8 @@ export type Mutation = {
   /** Creates a new navigation. */
   createNavigation: Navigation;
   createNewsletterCampaign: NewsletterCampaign;
+  /** A new template, blank or from an issue's or template's blocks without the day's ads and Gemeinde texts. */
+  createNewsletterTemplate: NewsletterCampaign;
   /** Creates an page. */
   createPage: Page;
   /** Creates a new page template. */
@@ -4698,6 +4700,13 @@ export type MutationCreateNavigationArgs = {
 
 export type MutationCreateNewsletterCampaignArgs = {
   document?: InputMaybe<Scalars['JSONObject']['input']>;
+  templateId?: InputMaybe<Scalars['String']['input']>;
+  title: Scalars['String']['input'];
+};
+
+
+export type MutationCreateNewsletterTemplateArgs = {
+  fromId?: InputMaybe<Scalars['String']['input']>;
   title: Scalars['String']['input'];
 };
 
@@ -6464,6 +6473,8 @@ export type NewsletterCampaign = {
   mailchimpEditUrl?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   status: NewsletterCampaignStatus;
+  /** A format new issues start from (createNewsletterCampaign templateId); never published. */
+  template: Scalars['Boolean']['output'];
   title: Scalars['String']['output'];
 };
 
@@ -6471,6 +6482,16 @@ export enum NewsletterCampaignStatus {
   Active = 'active',
   Archived = 'archived'
 }
+
+/** A Gemeinde's crest found in Mailchimp's file manager by its name. */
+export type NewsletterCrest = {
+  __typename?: 'NewsletterCrest';
+  height?: Maybe<Scalars['Int']['output']>;
+  /** The name or slug it was asked for. */
+  name: Scalars['String']['output'];
+  url: Scalars['String']['output'];
+  width?: Maybe<Scalars['Int']['output']>;
+};
 
 export type NewsletterInterestCategory = {
   __typename?: 'NewsletterInterestCategory';
@@ -8286,6 +8307,8 @@ export type Query = {
   newsletterCampaignPreview: Scalars['String']['output'];
   newsletterCampaignReport: NewsletterReport;
   newsletterCampaigns: Array<NewsletterCampaign>;
+  /** The Gemeinden's crests in Mailchimp's file manager, by name or slug; one not found is left out. */
+  newsletterCrests: Array<NewsletterCrest>;
   newsletterMergeFields: NewsletterMergeFields;
   /** Basel's forecast for the day (YYYY-MM-DD), for the weather logo; null when MeteoSwiss has none. */
   newsletterWeather?: Maybe<NewsletterWeather>;
@@ -9101,6 +9124,12 @@ export type QueryNewsletterCampaignReportArgs = {
 
 export type QueryNewsletterCampaignsArgs = {
   includeArchived?: Scalars['Boolean']['input'];
+  templates?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryNewsletterCrestsArgs = {
+  names: Array<Scalars['String']['input']>;
 };
 
 

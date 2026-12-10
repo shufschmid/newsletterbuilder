@@ -24,8 +24,10 @@ import {
 import { Permissions } from '@wepublish/permissions/api';
 import {
   CreateNewsletterCampaignArgs,
+  CreateNewsletterTemplateArgs,
   NewsletterAds,
   NewsletterCampaign,
+  NewsletterCrest,
   NewsletterMergeFields,
   NewsletterPublishResult,
   NewsletterReport,
@@ -55,9 +57,14 @@ export class NewsletterCampaignResolver {
   @Permissions(CanGetNewsletterCampaigns)
   @Query(() => [NewsletterCampaign])
   newsletterCampaigns(
-    @Args('includeArchived', { defaultValue: false }) includeArchived: boolean
+    @Args('includeArchived', { defaultValue: false }) includeArchived: boolean,
+    @Args('templates', {
+      defaultValue: false,
+      description: 'The templates instead of the issues.',
+    })
+    templates: boolean
   ) {
-    return this.campaigns.list(includeArchived);
+    return this.campaigns.list(includeArchived, templates);
   }
 
   @Permissions(CanGetNewsletterCampaigns)
@@ -104,6 +111,28 @@ export class NewsletterCampaignResolver {
     return this.ads.configured();
   }
 
+  @Permissions(CanGetNewsletterCampaigns)
+  @Query(() => [NewsletterCrest], {
+    description:
+      "The Gemeinden's crests in Mailchimp's file manager, by name or slug; one not found is left out.",
+  })
+  async newsletterCrests(
+    @Args('names', { type: () => [String] }) names: string[]
+  ): Promise<NewsletterCrest[]> {
+    if (names.length > 100) {
+      throw new BadRequestException('Höchstens 100 Gemeinden auf einmal.');
+    }
+
+    const crests = await this.mailchimp.crests(names);
+
+    return [...crests].map(([name, { url, width, height }]) => ({
+      name,
+      url,
+      width,
+      height,
+    }));
+  }
+
   // Mutations, not queries: loading copies the pictures into Mailchimp.
   @Permissions(CanUpdateNewsletterCampaign)
   @Mutation(() => NewsletterAds, {
@@ -148,9 +177,20 @@ export class NewsletterCampaignResolver {
   @Permissions(CanCreateNewsletterCampaign)
   @Mutation(() => NewsletterCampaign)
   createNewsletterCampaign(
-    @Args() { title, document }: CreateNewsletterCampaignArgs
+    @Args() { title, document, templateId }: CreateNewsletterCampaignArgs
   ) {
-    return this.campaigns.create(title, document);
+    return this.campaigns.create(title, document, templateId);
+  }
+
+  @Permissions(CanCreateNewsletterCampaign)
+  @Mutation(() => NewsletterCampaign, {
+    description:
+      "A new template, blank or from an issue's or template's blocks without the day's ads and Gemeinde texts.",
+  })
+  createNewsletterTemplate(
+    @Args() { title, fromId }: CreateNewsletterTemplateArgs
+  ) {
+    return this.campaigns.createTemplate(title, fromId);
   }
 
   @Permissions(CanCreateNewsletterCampaign)

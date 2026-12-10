@@ -64,9 +64,13 @@ import {
 import {
   applySuggestions,
   ATTENTION_STATUSES as ATTENTION,
-  COMMUNITIES,
+  defaultCommunityBoxes,
+  knownCrestSize,
   loadCommunitySuggestions,
+  loadCrests,
+  measureCrest,
   SUGGESTIONS_AVAILABLE,
+  withCrests,
 } from './community';
 import { conditionField, NO_CONDITION } from './condition-field';
 import type { Props } from './convert';
@@ -103,6 +107,58 @@ import {
   lookupRubric,
   pendingWithTag,
 } from './rubric-articles';
+
+/** A crest address complete enough to be worth loading while it is typed. */
+const CREST_URL = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/;
+
+/**
+ * The boxes with every crest size laid in that is already measured for its
+ * address, or null when nothing changed. The size is stored with the address
+ * it was read from (`crestSizedFor`), so the mail can give the crest a
+ * height; one that is not known is drawn by its width alone.
+ *
+ * Synchronous on purpose: Puck holds every edit to the block until
+ * `resolveData` returns and then replaces the block with what it returned,
+ * so waiting here for an image would swallow the typing done meanwhile. An
+ * unknown crest is measured in the background instead; the next change to
+ * the block, or the save (`toBlock`), picks the size up.
+ */
+function sizedCrests(value: unknown): Props[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  let changed = false;
+  const boxes = (value as Props[]).map(box => {
+    const url = typeof box.crestUrl === 'string' ? box.crestUrl.trim() : '';
+
+    if (!CREST_URL.test(url) || box.crestSizedFor === url) {
+      return box;
+    }
+
+    const size = knownCrestSize(url);
+
+    if (size === undefined) {
+      // Failures are cached as well, so this loads every address once.
+      void measureCrest(url);
+    }
+
+    if (!size) {
+      return box;
+    }
+
+    changed = true;
+
+    return {
+      ...box,
+      crestWidth: size.width,
+      crestHeight: size.height,
+      crestSizedFor: url,
+    };
+  });
+
+  return changed ? boxes : null;
+}
 
 interface RootRenderProps {
   children: ReactNode;
@@ -818,8 +874,9 @@ export function createConfig(
 
       /**
        * The Gemeinde boxes: one per Gemeinde, each sent only to the
-       * postcodes it lists (Mailchimp dynamic content). Folded or not in the
-       * canvas, the whole block is sent, and it moves as one.
+       * postcodes it lists (Mailchimp dynamic content), with its crest and
+       * colour. Folded or not in the canvas, the whole block is sent, and
+       * it moves as one.
        */
       community: {
         label: t('newsletter.blocks.community.label'),
@@ -840,15 +897,22 @@ export function createConfig(
             arrayFields: {
               label: { type: 'text', label: t('newsletter.community.label') },
               zips: { type: 'text', label: t('newsletter.community.zips') },
-              emoji: { type: 'text', label: t('newsletter.shortNews.emoji') },
               title: { type: 'text', label: t('newsletter.community.title') },
+              crestUrl: {
+                type: 'text',
+                label: t('newsletter.community.crestUrl'),
+              },
+              color: { type: 'text', label: t('newsletter.community.color') },
+              href: { type: 'text', label: t('newsletter.community.href') },
               text: boxProse,
             },
             defaultItemProps: {
               label: '',
               zips: '',
-              emoji: '📍',
               title: '',
+              color: theme.community.color,
+              crestUrl: '',
+              href: '',
               text: '',
             },
             getItemSummary: (item: Props) => {
@@ -856,9 +920,16 @@ export function createConfig(
                 (typeof item.label === 'string' && item.label.trim()) ||
                 t('newsletter.community.unnamed');
               const zips = typeof item.zips === 'string' ? item.zips : '';
+              const hasText =
+                typeof item.text === 'string' && item.text.trim() !== '';
               const empty =
-                typeof item.text !== 'string' || !item.text.trim() ?
-                  ` · ${t('newsletter.community.emptyBox')}`
+                hasText ? '' : ` · ${t('newsletter.community.emptyBox')}`;
+              const noCrest =
+                (
+                  hasText &&
+                  !(typeof item.crestUrl === 'string' && item.crestUrl.trim())
+                ) ?
+                  ` · ${t('newsletter.community.noCrest')}`
                 : '';
 
               const reports = sourcesSummary(
@@ -872,14 +943,15 @@ export function createConfig(
                 t
               );
               const flagged =
-                Array.isArray(item.sources) &&
-                (item.sources as Props[]).some(
-                  source =>
-                    typeof source.status === 'string' &&
-                    ATTENTION.has(source.status)
-                );
+                (hasText && (!zips.trim() || noCrest !== '')) ||
+                (Array.isArray(item.sources) &&
+                  (item.sources as Props[]).some(
+                    source =>
+                      typeof source.status === 'string' &&
+                      ATTENTION.has(source.status)
+                  ));
 
-              return `${flagged ? '⚠️ ' : ''}${label}${zips ? ` (${zips})` : ` · ${t('newsletter.community.noZips')}`}${empty}${reports ? ` · ${reports}` : ''}`;
+              return `${flagged ? '⚠️ ' : ''}${label}${zips ? ` (${zips})` : ` · ${t('newsletter.community.noZips')}`}${noCrest}${empty}${reports ? ` · ${reports}` : ''}`;
             },
           },
           field: { type: 'text', label: t('newsletter.community.field') },
@@ -891,45 +963,52 @@ export function createConfig(
           title: theme.community.heading,
           field: theme.community.field,
           collapsed: false,
-          boxes: COMMUNITIES.map(({ label, zips }) =>
-            boxProps({ label, zips, emoji: '📍', title: label, text: [] })
-          ),
+          boxes: defaultCommunityBoxes().map(boxProps),
           gutter: DEFAULT_GUTTER.community,
           condition: NO_CONDITION,
         },
-        resolveData: async (data, { trigger }) => {
+        resolveData: (data, { trigger }) => {
+          const sized = (props: Props) => {
+            const boxes = sizedCrests(props.boxes);
+
+            return boxes || props !== data.props ?
+                { ...data, props: { ...props, ...(boxes ? { boxes } : {}) } }
+              : data;
+          };
+
+          // Every other change returns at once: nothing here may wait, or
+          // Puck would hold the block's typing back meanwhile.
           if (trigger !== 'insert' || !SUGGESTIONS_AVAILABLE) {
-            return data;
+            return sized(data.props as Props);
           }
 
           // Freshly inserted, the boxes are still empty: nothing to overwrite.
           // Only texts meant for this issue go in unasked — the Dorfkönig
           // shows the day already sent until the afternoon, and the button
           // is where that is said.
-          const loaded = await loadCommunitySuggestions().catch(() => null);
-
-          return (
-              loaded?.suggestions.length &&
-                loaded.productionDay &&
-                loaded.issueDay === issueDay()
-            ) ?
-              {
-                ...data,
-                props: {
-                  ...data.props,
-                  boxes: applySuggestions(
-                    COMMUNITIES.map(({ label, zips }) => ({
-                      label,
-                      zips,
-                      emoji: '📍',
-                      title: label,
-                      text: [],
-                    })),
-                    loaded.suggestions
-                  ).map(boxProps),
-                },
+          return loadCommunitySuggestions()
+            .catch(() => null)
+            .then(async loaded => {
+              if (
+                !loaded?.suggestions.length ||
+                !loaded.productionDay ||
+                loaded.issueDay !== issueDay()
+              ) {
+                return sized(data.props as Props);
               }
-            : data;
+
+              const boxes = applySuggestions(
+                defaultCommunityBoxes(),
+                loaded.suggestions
+              ).map(boxProps);
+
+              // A Gemeinde new to the Dorfkönig comes without a crest: its
+              // own from Mailchimp's file manager, found by its name.
+              return sized({
+                ...(data.props as Props),
+                boxes: withCrests(boxes, await loadCrests(boxes)) ?? boxes,
+              });
+            });
         },
         render: props => draw(t, 'community', props as Props),
       },

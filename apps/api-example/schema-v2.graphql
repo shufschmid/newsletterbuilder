@@ -4335,7 +4335,26 @@ type Mutation {
 
   """Creates a new navigation."""
   createNavigation(key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
-  createNewsletterCampaign(document: JSONObject, title: String!): NewsletterCampaign!
+  createNewsletterCampaign(
+    document: JSONObject
+
+    """
+    The template whose blocks the issue starts from, with the day's ads and Gemeinde news put in. Ignored when a document is given.
+    """
+    templateId: String
+    title: String!
+  ): NewsletterCampaign!
+
+  """
+  A new template, blank or from an issue's or template's blocks without the day's ads and Gemeinde texts.
+  """
+  createNewsletterTemplate(
+    """
+    An issue or template whose blocks the template copies, without the day's ads and Gemeinde texts.
+    """
+    fromId: String
+    title: String!
+  ): NewsletterCampaign!
 
   """Creates an page."""
   createPage(blocks: [BlockContentInput!]!, description: String, hidden: Boolean!, hideFooter: Boolean! = false, hideHeader: Boolean! = false, imageID: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, slug: String, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Page!
@@ -5387,12 +5406,27 @@ type NewsletterCampaign {
   mailchimpEditUrl: String
   modifiedAt: DateTime!
   status: NewsletterCampaignStatus!
+
+  """
+  A format new issues start from (createNewsletterCampaign templateId); never published.
+  """
+  template: Boolean!
   title: String!
 }
 
 enum NewsletterCampaignStatus {
   active
   archived
+}
+
+"""A Gemeinde's crest found in Mailchimp's file manager by its name."""
+type NewsletterCrest {
+  height: Int
+
+  """The name or slug it was asked for."""
+  name: String!
+  url: String!
+  width: Int
 }
 
 type NewsletterInterestCategory {
@@ -7503,7 +7537,17 @@ type Query {
   """The stored issue rendered as the HTML Mailchimp receives."""
   newsletterCampaignPreview(id: String!): String!
   newsletterCampaignReport(id: String!): NewsletterReport!
-  newsletterCampaigns(includeArchived: Boolean! = false): [NewsletterCampaign!]!
+  newsletterCampaigns(
+    includeArchived: Boolean! = false
+
+    """The templates instead of the issues."""
+    templates: Boolean! = false
+  ): [NewsletterCampaign!]!
+
+  """
+  The Gemeinden's crests in Mailchimp's file manager, by name or slug; one not found is left out.
+  """
+  newsletterCrests(names: [String!]!): [NewsletterCrest!]!
   newsletterMergeFields: NewsletterMergeFields!
 
   """

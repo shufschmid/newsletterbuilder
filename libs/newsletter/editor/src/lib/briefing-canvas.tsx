@@ -196,7 +196,8 @@ export function ShortNewsCanvas({
 
 /**
  * The Gemeinde block: a bar that names it and folds it, then — unfolded —
- * every box with the postcodes it goes to. The bar's button is registered as
+ * every box with the postcodes it goes to, and a warning where its crest is
+ * missing. The bar's button is registered as
  * an overlay portal, the one way a click inside a Puck component reaches it.
  */
 export function CommunityCanvas({
@@ -307,6 +308,11 @@ export function CommunityCanvas({
                 })}`
               : ''}
             </CanvasNote>
+            {!box.crestUrl ?
+              <CanvasNote tone="warning">
+                {t('newsletter.community.noCrestHint')}
+              </CanvasNote>
+            : null}
             <CommunityBoxView
               block={block}
               box={box}

@@ -409,6 +409,63 @@ export async function findStoredFile(
   return found ? storedFile(found) : undefined;
 }
 
+/** A picture anywhere in the file manager, with what tells two apart. */
+export interface ListedFile extends StoredFile {
+  id: number;
+  /** When it was uploaded, ISO 8601. */
+  createdAt?: string;
+}
+
+/** Mailchimp's largest page of files. */
+const FILE_PAGE = 1000;
+
+/**
+ * Pages read at most: a file manager larger than this is a mistake, and every
+ * page is a request while an issue is being created.
+ */
+const MAX_FILE_PAGES = 20;
+
+/**
+ * Every picture in the file manager, in all folders, page by page until
+ * Mailchimp's `total_items`. `capped` says it stopped at `MAX_FILE_PAGES`
+ * with more there.
+ */
+export async function listImageFiles(
+  apiKey: string
+): Promise<{ files: ListedFile[]; capped: boolean }> {
+  const files: ListedFile[] = [];
+
+  for (let page = 0; page < MAX_FILE_PAGES; page++) {
+    const answer = await call<{
+      files?: (FileResponse & { id: number; created_at?: string })[];
+      total_items?: number;
+    }>(
+      apiKey,
+      'GET',
+      `/file-manager/files?type=image&count=${FILE_PAGE}&offset=${page * FILE_PAGE}` +
+        '&fields=files.id,files.name,files.full_size_url,files.width,files.height,files.created_at,total_items'
+    );
+    const batch = answer.files ?? [];
+
+    files.push(
+      ...batch.map(file => ({
+        ...storedFile(file),
+        id: file.id,
+        createdAt: file.created_at,
+      }))
+    );
+
+    if (
+      batch.length < FILE_PAGE ||
+      files.length >= (answer.total_items ?? Infinity)
+    ) {
+      return { files, capped: false };
+    }
+  }
+
+  return { files, capped: true };
+}
+
 /** Uploads a picture (base64) into the folder. */
 export async function uploadFile(
   apiKey: string,

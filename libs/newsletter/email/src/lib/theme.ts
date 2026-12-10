@@ -142,11 +142,40 @@ export const theme = {
       padding: '12px 18px',
     },
   },
-  /** The Gemeinde boxes, one per postcode group, as Mailchimp dynamic content. */
+  /**
+   * The Gemeinde boxes, one per Gemeinde as Mailchimp dynamic content, laid
+   * out like Bajour's Gemeinde news (campaign bcd24a48d9) without its grey
+   * rule: «News aus …» in the Gemeinde's colour with its crest floated
+   * right, one bullet per report, and a closing line of overlines and three
+   * small crests.
+   */
   community: {
-    heading: 'Neues aus deiner Gemeinde',
+    /** Above every box; that issue had none. */
+    heading: '',
     /** The audience's merge field that holds the subscriber's postcode. */
     field: 'PLZ',
+    /** The heading's colour when a box names none. */
+    color: '#202020',
+    /** The Gemeinde's tag page, the name appended: what the crest links to. */
+    tagUrl: 'https://bajour.ch/a/tag/',
+    /**
+     * Above «News aus …», in px: keeps a box apart from the one before, now
+     * that no rule separates them.
+     */
+    spacing: 27,
+    headingSize: '22px',
+    crest: {
+      /** Floated right of the heading, this wide… */
+      heading: 100,
+      /** …unless that makes it taller than Muttenz's, the tallest so far. */
+      maxHeight: 127,
+      /** Each of the three in the closing line. */
+      closing: 25,
+      /** Left and below, so the heading and the bullets keep their distance. */
+      margin: '0 0 5px 5px',
+    },
+    /** Either side of the closing line's crests. */
+    overline: '‾‾‾‾',
   },
   /**
    * The result of yesterday's «Frage des Tages» (Sokrates' «Rückführung»):

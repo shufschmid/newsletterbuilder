@@ -5,6 +5,7 @@ fragment NewsletterCampaignSummary on NewsletterCampaign {
   modifiedAt
   blockCount
   status
+  template
   mailchimpCampaignWebId
   mailchimpEditUrl
 }
@@ -34,8 +35,11 @@ fragment NewsletterArticle on Article {
   }
 }
 
-query NewsletterCampaigns($includeArchived: Boolean) {
-  newsletterCampaigns(includeArchived: $includeArchived) {
+query NewsletterCampaigns($includeArchived: Boolean, $templates: Boolean) {
+  newsletterCampaigns(
+    includeArchived: $includeArchived
+    templates: $templates
+  ) {
     ...NewsletterCampaignSummary
   }
 }
@@ -225,8 +229,22 @@ query NewsletterTags($names: [String!]!) {
   }
 }
 
-mutation CreateNewsletterCampaign($title: String!, $document: JSONObject) {
-  createNewsletterCampaign(title: $title, document: $document) {
+mutation CreateNewsletterCampaign(
+  $title: String!
+  $document: JSONObject
+  $templateId: String
+) {
+  createNewsletterCampaign(
+    title: $title
+    document: $document
+    templateId: $templateId
+  ) {
+    ...NewsletterCampaignSummary
+  }
+}
+
+mutation CreateNewsletterTemplate($title: String!, $fromId: String) {
+  createNewsletterTemplate(title: $title, fromId: $fromId) {
     ...NewsletterCampaignSummary
   }
 }
@@ -324,6 +342,16 @@ mutation LoadNewsletterAds($day: String!) {
 
 mutation ImportNewsletterAdImage($url: String!) {
   importNewsletterAdImage(url: $url) {
+    url
+    width
+    height
+  }
+}
+
+# The crests of Gemeinden whose box has none, found in Mailchimp by name.
+query NewsletterCrests($names: [String!]!) {
+  newsletterCrests(names: $names) {
+    name
     url
     width
     height
