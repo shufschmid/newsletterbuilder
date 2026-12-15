@@ -125,25 +125,37 @@ describe('NewsletterMailchimpService', () => {
         web_id: 42,
         status: 'save',
       },
+      'GET /lists/list-1': {
+        id: 'list-1',
+        name: 'Newsletter',
+        campaign_defaults: { from_name: 'ee-news' },
+      },
       'PATCH /campaigns/campaign-1': {},
       'PUT /campaigns/campaign-1/content': {},
     });
 
-    const result = await service.pushDraft('campaign-1', fields, '<html/>');
+    const result = await service.pushDraft(
+      'campaign-1',
+      { ...fields, subject: 'Guten Morgen', fromName: 'Helena von Bajour' },
+      '<html/>'
+    );
 
     expect(result.created).toBe(false);
     expect(calls.map(call => `${call.method} ${call.path}`)).toEqual([
       'GET /campaigns/campaign-1',
+      'GET /lists/list-1',
       'PATCH /campaigns/campaign-1',
       'PUT /campaigns/campaign-1/content',
     ]);
-    // A re-push patches the settings too, so a renamed issue (its subject) and
-    // an edited preview text reach the existing draft rather than only the first.
-    expect(calls[1].body).toEqual({
+    // A re-push patches the settings too, so an edited subject, sender or
+    // preview text reaches the existing draft rather than only the first. The
+    // issue's own sender wins over the audience's.
+    expect(calls[2].body).toEqual({
       settings: {
         title: 'Ausgabe 1',
-        subject_line: 'Ausgabe 1',
+        subject_line: 'Guten Morgen',
         preview_text: 'Vorschau',
+        from_name: 'Helena von Bajour',
       },
     });
   });

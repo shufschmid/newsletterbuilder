@@ -13,10 +13,16 @@ import {
   adShown,
   describeRequiredTag,
   isMailchimpImage,
+  issueAuthor,
   missingRequiredFooterTags,
   NewsletterDocument,
   newIssueDocument,
   newsletterReport,
+  nextSubject,
+  SENDER_FIRST_NAME,
+  senderName,
+  subjectFormat,
+  subjectStart,
   templateDocument,
 } from '@wepublish/newsletter/email';
 import { NewsletterAdsService } from './newsletter-ads.service';
@@ -133,7 +139,42 @@ export class NewsletterCampaignService {
     const start =
       templateId ? await this.template(templateId) : newIssueDocument(trimmed);
 
-    return this.insert(trimmed, await this.fill(start));
+    return this.insert(trimmed, await this.fill(await this.numbered(start)));
+  }
+
+  /**
+   * The document with the subject a new issue starts with: a subject that
+   * counts («Basel Briefing #1746: …») gets the number after the highest of
+   * the issues so far (`nextSubject`), without the day's words after it. Any
+   * other subject is the template's own text and stays.
+   */
+  private async numbered(
+    document: NewsletterDocument
+  ): Promise<NewsletterDocument> {
+    const start = subjectStart(document.subject);
+
+    if (!start) {
+      return document;
+    }
+
+    // The newest issues of the format are enough: the highest number is one
+    // of the last.
+    const issues = await this.prisma.newsletterCampaign.findMany({
+      where: {
+        template: false,
+        document: { path: ['subject'], string_starts_with: start.prefix },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      select: { document: true },
+    });
+    const used = issues.map(({ document: stored }) => {
+      const subject = (stored as { subject?: unknown } | null)?.subject;
+
+      return typeof subject === 'string' ? subject : undefined;
+    });
+
+    return { ...document, subject: nextSubject(start, used) };
   }
 
   /**
@@ -148,10 +189,17 @@ export class NewsletterCampaignService {
       throw new DocumentError('Bitte einen Titel für die Vorlage angeben.');
     }
 
-    const document =
-      fromId ?
-        templateDocument(parseDocument((await this.row(fromId)).document))
+    const source = fromId ? await this.row(fromId) : undefined;
+    const cleared =
+      source ?
+        templateDocument(parseDocument(source.document))
       : newIssueDocument(trimmed);
+    // An issue's subject is its day's: only a counting start is the format's
+    // («Basel Briefing #1746: »). A template's subject is kept as written.
+    const document =
+      source && !source.template ?
+        { ...cleared, subject: subjectFormat(cleared.subject) }
+      : cleared;
 
     return this.insert(trimmed, document, true);
   }
@@ -204,7 +252,17 @@ export class NewsletterCampaignService {
 
     return this.insert(
       `${original.title} (Kopie)`,
-      original.template ? document : await this.fill(document),
+      original.template ? document
+        // The original's subject is its day's: the copy gets the next number
+        // of a counting one and none otherwise.
+      : (
+        await this.fill(
+          await this.numbered({
+            ...document,
+            subject: subjectFormat(document.subject),
+          })
+        )
+      ),
       original.template
     );
   }
@@ -332,12 +390,21 @@ export class NewsletterCampaignService {
       );
     }
 
+    const sender = senderName(document.fromName, issueAuthor(document));
+
+    if (sender.missingAuthor) {
+      throw new PublishError(
+        `Im Absender steht ${SENDER_FIRST_NAME}, aber in der Begrüssung ist noch niemand eingetragen. Wähle dort die Autorin oder den Autor, oder schreibe den Absender in den Einstellungen aus.`
+      );
+    }
+
     const pushed = await this.mailchimp.pushDraft(
       campaign.mailchimpCampaignId,
       {
         title: campaign.title,
-        subject: campaign.title,
+        subject: document.subject?.trim() || campaign.title,
         previewText: document.preheader,
+        ...(sender.name ? { fromName: sender.name } : {}),
       },
       html
     );

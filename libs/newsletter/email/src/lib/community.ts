@@ -228,12 +228,13 @@ export const communityTitle = (label: string): string =>
   label.trim() ? `News aus ${label.trim()}` : '';
 
 /**
- * The Gemeinde's tag page on the website, which the crest links to. Bajour's
- * tags are the lower-case name, umlauts and all (`/a/tag/m%C3%BCnchenstein`).
+ * The Gemeinde's own page on the website, which the crest links to: the
+ * lower-case name, umlauts and all (`bajour.ch/m%C3%BCnchenstein`; the
+ * spelled-out `muenchenstein` is a 404 there).
  */
 export const communityHref = (label: string): string =>
   label.trim() ?
-    `${theme.community.tagUrl}${encodeURIComponent(label.trim().toLocaleLowerCase('de-CH'))}`
+    `${theme.community.pageUrl}${encodeURIComponent(label.trim().toLocaleLowerCase('de-CH'))}`
   : '';
 
 const CREST_BASE =
@@ -322,7 +323,7 @@ export function overwrittenBoxes(
  * left alone. Postcodes the API sends for a Gemeinde replace its box's;
  * without them a box keeps its own, typed in by hand if need be. A Gemeinde
  * no box covers becomes a box of its own, with the API's postcodes (none
- * without: not sent until some are typed in) and its tag page as the link;
+ * without: not sent until some are typed in) and its own page as the link;
  * its crest is looked up in Mailchimp by name afterwards (`crestKey`), as
  * that needs the API's Mailchimp key.
  */

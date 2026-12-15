@@ -6527,7 +6527,7 @@
         "title": "Titre de l’encadré (vide : «News aus …»)",
         "crestUrl": "Armoiries (URL de l’image ; si vide, recherchées dans Mailchimp au chargement des suggestions)",
         "color": "Couleur",
-        "href": "Lien des armoiries (vide : page du tag de la commune)",
+        "href": "Lien des armoiries (vide : page de la commune sur le site)",
         "text": "Texte",
         "unnamed": "Nouvelle commune",
         "emptyBox": "vide, non envoyée",
@@ -6712,8 +6712,8 @@
         "none": "Sokrates n’a pas de résultat pour l’édition du {{day}} (pas encore écrit, pas de question ou jour férié).",
         "loaded": "Résultat chargé : « {{question}} »",
         "noSlug": "Chargé, mais sans lien d'article : saisissez le slug dans la condition ci-dessous («FDT est <slug>»), sinon l'encadré n'est pas envoyé.",
-        "blocked": "Sokrates est injoignable : Cloudflare Access demande une connexion. L’exception pour /api/rueckfuehrung manque ; merci de prévenir Jolanda.",
-        "empty": "Pas encore de résultat pour l’édition du {{day}}. Utilisez « Charger depuis Sokrates » à droite dès qu’il existe (la veille, dès 16 h 10 environ).",
+        "blocked": "Sokrates est injoignable. Réessayez « Charger depuis Sokrates » à droite ; si cela persiste, signalez-le dans #frage-des-tages.",
+        "empty": "Pas encore de résultat pour l’édition du {{day}}. Utilisez « Charger depuis Sokrates » à droite dès qu’il existe (la veille, dès 16 h).",
         "onlyFor": "Seulement pour les lecteurs avec {{field}} = {{slug}} · édition du {{day}}",
         "noSlugCanvas": "Sans condition, l'encadré n'est pas envoyé : il irait à tout le monde. Définissez «{{field}} est <slug de l'article>» ci-dessous.",
         "failed": "Sokrates a signalé une erreur au chargement. Essayez « Charger depuis Sokrates » à droite ; si cela persiste, signalez-le dans #frage-des-tages.",
@@ -6763,7 +6763,13 @@
       "settings": {
         "heading": "Paramètres",
         "title": "Titre",
-        "titleHint": "Sert aussi d’objet au brouillon Mailchimp. Pris en compte à l’enregistrement."
+        "titleHint": "Le nom interne de l’édition, aussi pour le brouillon Mailchimp. Sans objet propre, il sert également d’objet.",
+        "subject": "Objet",
+        "subjectHint": "L’objet affiché dans la boîte de réception. Vide : le titre est utilisé. L’éditeur continue un numéro placé après # : si le modèle indique « Briefing #12 : », la prochaine édition commence par le prochain numéro libre.",
+        "fromName": "Expéditeur",
+        "fromNameHint": "Le nom affiché comme expéditeur dans la boîte de réception. {{placeholder}} représente le prénom de la personne de la salutation. Vide : l’expéditeur par défaut de l’audience Mailchimp. Un expéditeur défini dans un modèle est repris par toutes les éditions qui en sont issues.",
+        "fromNameResolved": "Envoyé sous le nom « {{name}} ».",
+        "fromNameNoAuthor": "La salutation ne nomme encore personne. D’ici là, l’édition ne peut pas être transférée vers Mailchimp, car {{placeholder}} resterait vide."
       },
       "shortNews": {
         "heading": "Titre",

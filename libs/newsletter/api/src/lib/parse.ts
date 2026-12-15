@@ -776,10 +776,22 @@ export function parseDocument(value: unknown): NewsletterDocument {
     fail('Dokument.blocks', 'darf höchstens eine Fusszeile enthalten');
   }
 
+  // Mailchimp's own limits for a campaign's subject line and sender name.
+  // Kept as typed — «Briefing #12: » ends in the space the author writes on
+  // from — and left out when blank.
+  const subject = asString(raw.subject ?? '', 'Dokument.subject', {
+    max: 150,
+  });
+  const fromName = asString(raw.fromName ?? '', 'Dokument.fromName', {
+    max: 100,
+  });
+
   return {
     preheader: asString(raw.preheader ?? '', 'Dokument.preheader', {
       max: 300,
     }),
+    ...(subject.trim() ? { subject } : {}),
+    ...(fromName.trim() ? { fromName } : {}),
     blocks: parsed,
   };
 }

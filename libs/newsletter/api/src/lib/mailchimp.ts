@@ -228,15 +228,25 @@ export interface CampaignFields {
   subject: string;
   /** Shown next to the subject in the inbox; the document's preheader. */
   previewText: string;
+  /** The sender's name of this issue; without one the audience's default. */
+  fromName?: string;
 }
 
-function settingsFor(fields: CampaignFields): Record<string, unknown> {
+function settingsFor(
+  fields: CampaignFields,
+  audience: Audience
+): Record<string, unknown> {
+  // The issue's own sender, else the audience's: said on every push, so a
+  // sender taken out of an issue goes back to the default in its draft too.
+  const fromName = fields.fromName || audience.fromName;
+
   return {
     title: fields.title,
     // Mailchimp rejects a campaign without a subject line, and an issue whose
     // subject is its internal title is easier to fix than one that fails to save.
     subject_line: fields.subject || fields.title,
     preview_text: fields.previewText,
+    ...(fromName ? { from_name: fromName } : {}),
   };
 }
 
@@ -270,8 +280,7 @@ export async function createDraftCampaign(
       type: 'regular',
       recipients: { list_id: audience.id },
       settings: {
-        ...settingsFor(fields),
-        ...(audience.fromName ? { from_name: audience.fromName } : {}),
+        ...settingsFor(fields, audience),
         ...(audience.fromEmail ? { reply_to: audience.fromEmail } : {}),
       },
     }
@@ -283,10 +292,11 @@ export async function createDraftCampaign(
 export async function updateDraftCampaign(
   apiKey: string,
   campaignId: string,
+  audience: Audience,
   fields: CampaignFields
 ): Promise<void> {
   await call(apiKey, 'PATCH', `/campaigns/${campaignId}`, {
-    settings: settingsFor(fields),
+    settings: settingsFor(fields, audience),
   });
 }
 

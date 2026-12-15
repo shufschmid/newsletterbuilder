@@ -614,12 +614,15 @@ export function createConfig(
 
   return {
     root: {
-      // No fields: the preview text is edited in the «Einstellungen» tab, with
-      // the title, rather than in a panel that only appears with nothing selected.
-      // Empty rather than absent — absent, Puck shows a `title` field of its own.
+      // No fields: subject, sender and preview text are edited in the
+      // «Einstellungen» tab, with the title, rather than in a panel that only
+      // appears with nothing selected. Empty rather than absent — absent, Puck
+      // shows a `title` field of its own.
       fields: {},
       defaultProps: {
         preheader: '',
+        subject: '',
+        fromName: '',
       },
       // No footer here any more: it is the `footer` block below, which
       // `toPuckData` guarantees every document has. Drawing it here as well is
@@ -1061,8 +1064,8 @@ export function createConfig(
           try {
             found = await loadQuestionResult(date);
           } catch (cause) {
-            // Said on the canvas, so nobody waits for a result that the
-            // Cloudflare login keeps away.
+            // Said on the canvas, so nobody waits for a result that cannot
+            // arrive.
             loadError =
               cause instanceof SokratesBlockedError ? 'blocked' : 'error';
           }

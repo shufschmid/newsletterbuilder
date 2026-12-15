@@ -108,13 +108,15 @@ export class NewsletterMailchimpService {
     const { apiKey, audienceId } = await this.requireConfig();
     const existing =
       rememberedId ? await findReusableDraft(apiKey, rememberedId) : null;
+    // Asked for an existing draft too: its sender falls back to the audience's.
+    const audience = await fetchAudience(apiKey, audienceId);
 
     let campaign: CreatedCampaign;
 
     if (existing) {
       // Settings first, HTML second — a settings patch re-renders the campaign
       // and would discard HTML uploaded before it.
-      await updateDraftCampaign(apiKey, existing.id, fields);
+      await updateDraftCampaign(apiKey, existing.id, audience, fields);
       campaign = createdCampaign(
         apiKey,
         existing.id,
@@ -122,7 +124,6 @@ export class NewsletterMailchimpService {
         fields.title
       );
     } else {
-      const audience = await fetchAudience(apiKey, audienceId);
       campaign = await createDraftCampaign(apiKey, audience, fields);
     }
 

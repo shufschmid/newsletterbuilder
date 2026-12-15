@@ -6527,7 +6527,7 @@
         "title": "Überschrift der Box (leer: «News aus …»)",
         "crestUrl": "Wappen (Bild-URL; fehlt es, wird es beim Laden der Vorschläge in Mailchimp gesucht)",
         "color": "Farbe",
-        "href": "Link des Wappens (leer: Tag-Seite der Gemeinde)",
+        "href": "Link des Wappens (leer: Seite der Gemeinde auf der Website)",
         "text": "Text",
         "unnamed": "Neue Gemeinde",
         "emptyBox": "leer, wird nicht verschickt",
@@ -6712,8 +6712,8 @@
         "none": "Sokrates hat für die Ausgabe vom {{day}} keine Rückführung (noch nicht geschrieben, keine Frage oder Feiertag).",
         "loaded": "Rückführung geladen: «{{question}}»",
         "noSlug": "Geladen, aber ohne Artikel-Link: Bitte bei der Bedingung unten den Slug von Hand eintragen («FDT ist <Slug>»), sonst wird die Box nicht verschickt.",
-        "blocked": "Sokrates ist nicht erreichbar: Cloudflare Access verlangt ein Login. Die Ausnahme für /api/rueckfuehrung fehlt, bitte Jolanda Bescheid geben.",
-        "empty": "Noch keine Rückführung für die Ausgabe vom {{day}}. Rechts «Von Sokrates laden», sobald sie da ist (am Vortag ab ca. 16:10).",
+        "blocked": "Sokrates ist nicht erreichbar. Rechts «Von Sokrates laden» nochmals versuchen; hält es an, im Kanal #frage-des-tages melden.",
+        "empty": "Noch keine Rückführung für die Ausgabe vom {{day}}. Rechts «Von Sokrates laden», sobald sie da ist (am Vortag ab 16 Uhr).",
         "onlyFor": "Nur für Leser*innen mit {{field}} = {{slug}} · Ausgabe vom {{day}}",
         "noSlugCanvas": "Ohne Bedingung wird die Box nicht verschickt: Sie ginge sonst an alle. Bitte unten «{{field}} ist <Slug des Artikels>» setzen.",
         "failed": "Sokrates hat beim Laden einen Fehler gemeldet. Rechts «Von Sokrates laden» versuchen; hält es an, im Kanal #frage-des-tages melden.",
@@ -6763,7 +6763,13 @@
       "settings": {
         "heading": "Einstellungen",
         "title": "Titel",
-        "titleHint": "Zugleich die Betreffzeile des Mailchimp-Entwurfs. Wird beim Speichern übernommen."
+        "titleHint": "Der interne Name der Ausgabe, auch für den Mailchimp-Entwurf. Ohne eigenen Betreff ist er zugleich die Betreffzeile.",
+        "subject": "Betreff",
+        "subjectHint": "Die Betreffzeile im Posteingang. Leer: Der Titel wird verwendet. Eine Nummer nach # zählt der Editor weiter: Steht in der Vorlage «Briefing #12: », beginnt die nächste Ausgabe mit der nächsten freien Nummer.",
+        "fromName": "Absender",
+        "fromNameHint": "Der Name, der im Posteingang als Absender steht. {{placeholder}} steht für den Vornamen der Person aus der Begrüssung. Leer: der Standard-Absender der Mailchimp-Audience. Steht der Absender in einer Vorlage, übernehmen ihn alle Ausgaben daraus.",
+        "fromNameResolved": "Wird verschickt als «{{name}}».",
+        "fromNameNoAuthor": "In der Begrüssung ist noch niemand eingetragen. So lange lässt sich die Ausgabe nicht zu Mailchimp übertragen, weil {{placeholder}} leer bliebe."
       },
       "shortNews": {
         "heading": "Überschrift",

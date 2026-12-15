@@ -21,6 +21,16 @@ import { theme } from './theme';
 export interface NewsletterDocument {
   /** The inbox preview line. Not rendered visibly. */
   preheader: string;
+  /**
+   * The subject line. Without one the issue's title is the subject. A number
+   * after «#» counts up from issue to issue (`envelope.ts`).
+   */
+  subject?: string;
+  /**
+   * The sender's name in the inbox, `{Vorname}` standing for the author's
+   * (`senderName`). Without one the audience's own is used.
+   */
+  fromName?: string;
   blocks: NewsletterBlock[];
 }
 

@@ -54,12 +54,13 @@ const toastError = (error: Error) =>
     autoHideDuration: 8000,
   });
 
-/** «Basel Briefing 10.12.2026»: the template's name and the issue's day. */
-const suggestedTitle = (template: string) => {
-  const [year, month, day] = issueDay().split('-');
-
-  return `${template} ${day}.${month}.${year}`;
-};
+/**
+ * «2026-12-10 Basel Briefing»: the issue's day, then the template's name.
+ * The day first, so the drafts sort by it in Mailchimp, where the title is
+ * the campaign's internal name. The day is the next issue's: an issue is
+ * usually made the day before.
+ */
+const suggestedTitle = (template: string) => `${issueDay()} ${template}`;
 
 /**
  * A date as titles write it — «8.12.», «08.12.2026», «2026-12-08»,

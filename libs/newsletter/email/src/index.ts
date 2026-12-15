@@ -5,6 +5,7 @@ export * from './lib/community';
 export * from './lib/css';
 export * from './lib/new-issue';
 export * from './lib/document';
+export * from './lib/envelope';
 export * from './lib/inline';
 export * from './lib/markup-body';
 export * from './lib/merge-tags';

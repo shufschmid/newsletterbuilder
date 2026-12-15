@@ -118,3 +118,17 @@ Gemeindenachrichten des Tages ein und füllt beim ersten Öffnen die übrigen
 Inhalte des Tages. Was du in der Vorlage selbst speicherst, bleibt dort
 stehen. Vorlagen werden nie zu Mailchimp übertragen. Jedes Medium hat seine
 eigenen Vorlagen.
+
+**Betreff und Absender** stehen in den Einstellungen jeder Ausgabe. Der
+Betreff ist die Betreffzeile im Posteingang. Bleibt er leer, gilt wie bisher
+der Titel. Eine Nummer nach # zählt der Editor weiter: Steht in der Vorlage
+«Basel Briefing #1747: », beginnt jede neue Ausgabe mit der nächsten freien
+Nummer, und du schreibst dahinter weiter. Beim Duplizieren einer Ausgabe
+gilt dasselbe, ihr übriger Betreff wird nicht mitkopiert. Der Absender ist
+der Name, der im Posteingang steht. «{Vorname}» steht darin für den Vornamen
+der Person aus der Begrüssung: «{Vorname} von Bajour.ch» wird zu «David von
+Bajour.ch». Bleibt der Absender leer, gilt der Standard-Absender der
+Mailchimp-Audience. Steht er in einer Vorlage, übernehmen ihn alle Ausgaben
+daraus. Der Titel einer neuen Ausgabe wird als «2026-12-15 Basel Briefing»
+vorgeschlagen, mit dem Erscheinungstag voran. Er ist auch der interne Name
+des Entwurfs in Mailchimp. Das alles gibt es in jedem Newsletter-Editor.

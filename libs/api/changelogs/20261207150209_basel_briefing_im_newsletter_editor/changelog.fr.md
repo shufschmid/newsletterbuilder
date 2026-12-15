@@ -120,3 +120,19 @@ annonces et les nouvelles des communes du jour et complète le reste du contenu
 du jour à la première ouverture. Ce que vous enregistrez dans le modèle
 lui-même y reste. Les modèles ne sont jamais transférés vers Mailchimp. Chaque
 média a ses propres modèles.
+
+**Objet et expéditeur** se trouvent dans les réglages de chaque édition.
+L’objet est la ligne d’objet dans la boîte de réception. Laissé vide, le
+titre sert d’objet, comme jusqu’ici. L’éditeur continue un numéro placé
+après # : si le modèle indique « Basel Briefing #1747: », chaque nouvelle
+édition commence par le prochain numéro libre, et vous écrivez la suite. Il
+en va de même quand vous dupliquez une édition ; le reste de son objet n’est
+pas copié. L’expéditeur est le nom affiché dans la boîte de réception.
+« {Vorname} » y représente le prénom de la personne de la salutation :
+« {Vorname} von Bajour.ch » devient « David von Bajour.ch ». Laissé vide,
+l’expéditeur par défaut de l’audience Mailchimp est utilisé. Défini dans un
+modèle, il est repris par toutes les éditions qui en sont issues. Le titre
+d’une nouvelle édition est proposé sous la forme « 2026-12-15 Basel
+Briefing », le jour de parution en premier. C’est aussi le nom interne du
+brouillon dans Mailchimp. Tout cela existe dans chaque éditeur de
+newsletter.

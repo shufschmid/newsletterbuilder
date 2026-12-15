@@ -156,8 +156,8 @@ export const theme = {
     field: 'PLZ',
     /** The heading's colour when a box names none. */
     color: '#202020',
-    /** The Gemeinde's tag page, the name appended: what the crest links to. */
-    tagUrl: 'https://bajour.ch/a/tag/',
+    /** The Gemeinde's own page, the name appended: what the crest links to. */
+    pageUrl: 'https://bajour.ch/',
     /**
      * Above «News aus …», in px: keeps a box apart from the one before, now
      * that no rule separates them.

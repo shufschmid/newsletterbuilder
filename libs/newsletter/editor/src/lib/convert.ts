@@ -655,7 +655,13 @@ function withFooterBlock(document: NewsletterDocument): NewsletterBlock[] {
 
 export function toPuckData(document: NewsletterDocument): Data {
   return {
-    root: { props: { preheader: document.preheader } },
+    root: {
+      props: {
+        preheader: document.preheader,
+        subject: document.subject ?? '',
+        fromName: document.fromName ?? '',
+      },
+    },
     content: withFooterBlock(document).map((block, index) => ({
       type: block.type,
       props: toProps(block, index),
@@ -665,9 +671,14 @@ export function toPuckData(document: NewsletterDocument): Data {
 
 export function fromPuckData(data: Data): NewsletterDocument {
   const root = (data.root?.props ?? {}) as Props;
+  // Left out when blank, as the server stores them.
+  const subject = str(root.subject);
+  const fromName = str(root.fromName);
 
   return {
     preheader: str(root.preheader),
+    ...(subject.trim() ? { subject } : {}),
+    ...(fromName.trim() ? { fromName } : {}),
     blocks: data.content
       .map(item => toBlock(item.type as string, item.props as Props))
       .filter((block): block is NewsletterBlock => block !== undefined),

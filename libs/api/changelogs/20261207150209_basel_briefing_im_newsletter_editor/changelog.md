@@ -113,3 +113,17 @@ content, the editor puts in the day’s ads and Gemeinde news and fills in the
 rest of the day’s content when the issue is first opened. What you save in
 the template itself stays there. Templates are never sent to Mailchimp. Every
 medium has its own templates.
+
+**Subject and sender** are in the settings of every issue. The subject is
+the subject line in the inbox. Left empty, the title is used as before. The
+editor counts a number after # onwards: if the template says “Basel Briefing
+#1747: ”, every new issue starts with the next free number, and you go on
+writing after it. The same holds when you duplicate an issue; the rest of
+its subject is not copied. The sender is the name shown in the inbox.
+“{Vorname}” in it stands for the first name of the person in the greeting:
+“{Vorname} von Bajour.ch” becomes “David von Bajour.ch”. Left empty, the
+default sender of the Mailchimp audience is used. Set in a template, every
+issue made from it takes it over. The title of a new issue is suggested as
+“2026-12-15 Basel Briefing”, the day of the issue first. It is also the
+internal name of the draft in Mailchimp. All of this exists in every
+newsletter editor.

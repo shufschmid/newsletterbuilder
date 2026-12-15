@@ -1,7 +1,7 @@
 /**
  * Sokrates' «Rückführung»: the result of yesterday's «Frage des Tages» as a
- * paragraph and a chart, written on the weekday before an issue from about
- * 16:10 and fetched here by the issue's date.
+ * paragraph and a chart, written on the weekday before an issue at 16:00
+ * (with the votes as of noon) and fetched here by the issue's date.
  *
  * The API is public, read-only and open to every origin, so the editor asks
  * it straight from the browser. Its answer is copied into the block: the
@@ -51,7 +51,7 @@ export interface QuestionResultContent {
   text: string[];
 }
 
-/** Sokrates answered, but not with JSON: Cloudflare Access wants a login. */
+/** Sokrates could not be reached, or answered with something other than JSON. */
 export class SokratesBlockedError extends Error {}
 
 /**
@@ -161,11 +161,9 @@ export async function loadQuestionResult(
       headers: { accept: 'application/json' },
     });
   } catch {
-    // Cloudflare Access redirects to its login on another origin, which the
-    // browser reports as nothing but a failed fetch (checked 2026-12-08).
-    throw new SokratesBlockedError(
-      'Sokrates ist nicht erreichbar — vermutlich verlangt Cloudflare Access ein Login'
-    );
+    // The network, or a login page on another origin put in front of the
+    // API: the browser reports both as nothing but a failed fetch.
+    throw new SokratesBlockedError('Sokrates ist nicht erreichbar');
   }
 
   if (response.status === 404) {
@@ -177,9 +175,7 @@ export async function loadQuestionResult(
   }
 
   if (!(response.headers.get('content-type') ?? '').includes('json')) {
-    throw new SokratesBlockedError(
-      'Sokrates antwortet nicht mit JSON (Cloudflare Access verlangt ein Login)'
-    );
+    throw new SokratesBlockedError('Sokrates antwortet nicht mit JSON');
   }
 
   return toQuestionResult((await response.json()) as Rueckfuehrung, date);

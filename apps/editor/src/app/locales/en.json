@@ -6527,7 +6527,7 @@
         "title": "Box heading (empty: «News aus …»)",
         "crestUrl": "Coat of arms (image URL; if empty, looked up in Mailchimp when suggestions are loaded)",
         "color": "Colour",
-        "href": "Coat of arms link (empty: the municipality's tag page)",
+        "href": "Coat of arms link (empty: the municipality's page on the website)",
         "text": "Text",
         "unnamed": "New municipality",
         "emptyBox": "empty, not sent",
@@ -6712,8 +6712,8 @@
         "none": "Sokrates has no result for the issue of {{day}} (not written yet, no question, or a holiday).",
         "loaded": "Result loaded: “{{question}}”",
         "noSlug": "Loaded, but without an article link: enter the slug in the condition below by hand («FDT is <slug>»), or the box is not sent.",
-        "blocked": "Sokrates cannot be reached: Cloudflare Access asks for a login. The exception for /api/rueckfuehrung is missing; please tell Jolanda.",
-        "empty": "No result yet for the issue of {{day}}. Use “Load from Sokrates” on the right once it exists (the day before, from about 16:10).",
+        "blocked": "Sokrates cannot be reached. Try “Load from Sokrates” on the right again; if it persists, report it in #frage-des-tages.",
+        "empty": "No result yet for the issue of {{day}}. Use “Load from Sokrates” on the right once it exists (the day before, from 16:00).",
         "onlyFor": "Only for readers with {{field}} = {{slug}} · issue of {{day}}",
         "noSlugCanvas": "Without a condition the box is not sent: it would go to everyone. Set «{{field}} is <article slug>» below.",
         "failed": "Sokrates reported an error while loading. Try “Load from Sokrates” on the right; if it persists, report it in #frage-des-tages.",
@@ -6763,7 +6763,13 @@
       "settings": {
         "heading": "Settings",
         "title": "Title",
-        "titleHint": "Also the subject line of the Mailchimp draft. Takes effect on save."
+        "titleHint": "The internal name of the issue, also for the Mailchimp draft. Without a subject of its own it is the subject line as well.",
+        "subject": "Subject",
+        "subjectHint": "The subject line in the inbox. Empty: the title is used. The editor counts a number after # onwards: if the template says “Briefing #12: ”, the next issue starts with the next free number.",
+        "fromName": "Sender",
+        "fromNameHint": "The name shown as the sender in the inbox. {{placeholder}} stands for the first name of the person in the greeting. Empty: the default sender of the Mailchimp audience. A sender set in a template is taken over by every issue made from it.",
+        "fromNameResolved": "Goes out as “{{name}}”.",
+        "fromNameNoAuthor": "The greeting does not name anyone yet. Until it does, the issue cannot be transferred to Mailchimp, because {{placeholder}} would stay empty."
       },
       "shortNews": {
         "heading": "Heading",

@@ -388,7 +388,7 @@ export interface CommunityBox {
    */
   crestWidth?: number;
   crestHeight?: number;
-  /** What the crest links to; empty, the Gemeinde's tag page (`communityHref`). */
+  /** What the crest links to; empty, the Gemeinde's own page (`communityHref`). */
   href?: string;
   /**
    * The lead-in emoji of the layout before the crests. Still read so older
@@ -1450,7 +1450,7 @@ function Crest({
 /**
  * One Gemeinde box as it reaches a subscriber, as Bajour has sent them: the
  * block's heading if it has one, «News aus …» in the Gemeinde's colour with
- * the crest floated right and linked to the tag page, one bullet per report,
+ * the crest floated right and linked to the Gemeinde's page, one bullet per report,
  * and the closing line «‾‾‾‾ 🛡🛡🛡 ‾‾‾‾». No rule above it: the closing line
  * already ends the box before. Every box repeats the block's heading because
  * each one is conditional on its own — anything outside them would reach
