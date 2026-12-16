@@ -35,7 +35,7 @@ under the prefix; a new command needs a look at the ACL first.
 Each cache is a `CacheModule.registerAsync` profile over one `TieredKeyvStore`.
 Never use cache-manager's `stores: [...]` tiering, `wrap`, `clear` or
 `nonBlocking` (see the cache-manager entry; `no-wrap.spec.ts`), and never
-export `CACHE_MANAGER` (events-import registers its own). The store strips
+export `CACHE_MANAGER`. The store strips
 `expires` before handing a value to Keyv, so Keyv never sends `DEL` for an
 expired one (`keyv-contract.spec.ts`); `keyv` and `cache-manager` are pinned
 exactly in the catalog because of it. Shared values are `val:…` keys; bump the
@@ -93,7 +93,7 @@ and `socket.keepAliveInitialDelay: 5000`.
 ### ⚠️ The Sentry packages must move as one, and must stay on 11+
 
 [package.json](../../package.json) keeps `@sentry/nestjs`, `@sentry/nextjs`,
-`@sentry/react` and `@sentry/profiling-node` on one major; the ones the api and
+`@sentry/react`, `@sentry/profiling-node` and `@sentry/node-native` on one major; the ones the api and
 media images ship are `catalog:` entries in
 [pnpm-workspace.yaml](../../pnpm-workspace.yaml).
 
@@ -107,7 +107,11 @@ mixed set installs two `@sentry/node` copies with separate `__SENTRY__`
 carriers. Bumping only nestjs + profiling-node did not compile: `Type
 'Integration & { name: string; }' is not assignable to type 'Integration'` — a
 v11 integration handed to a v10 `Sentry.init`. Nothing type-checks this; bump
-all four together.
+them all together. `@sentry/node-native` (event-loop block detection) pins
+`@sentry/node` exactly too, and its catalog entry is an exact version: a new
+`^11.10.0` entry resolved to 11.23.0 and installed a second `@sentry/core`
+beside the locked 11.10.0. Its worker thread sends the `EventLoopBlocked`
+event itself, so the main thread's `beforeSend` never sees it.
 
 v11 renames: `beforeSendSpan` gets a streamed span with `attributes`, not
 `data`; `profilesSampleRate` became `profileLifecycle` +
@@ -292,8 +296,18 @@ The same spacers are the page margin of every page: they are never lower than
 At 0 a letter running onto a second page started at the very edge of the sheet
 there, which Pingen holds back («Validation failed»).
 
+A body wider than the 170mm column makes Chromium shrink the **whole page** to
+fit the paper, address window included: a letter reusing a 780px mail body
+printed its address at 20.4/55.9mm instead of 22/60mm and Pingen flagged the
+placement (reflekt, 2026-12-14). `.sheet` clips (`overflow: clip`), so nothing
+can widen the page, and `.content` fits authored tables and images into the
+column. `max-width` alone does not shrink a table with a fixed width, hence
+`width: auto` on tables without a percentage width. A blanket `width: auto`
+would collapse full-width (`100%`) tables to their content.
+
 **Load-bearing:** `margin: 0` in the `@page` rule, the thead/tfoot spacer rows
-and their floor, and `CONTENT_TOP_MM - headerSpace` for the body padding.
+and their floor, `CONTENT_TOP_MM - headerSpace` for the body padding, and the
+`.sheet` clip plus the `.content` width rules.
 
 Pinned by `libs/letter/api/src/lib/letter-renderer.spec.ts`.
 
@@ -451,3 +465,40 @@ subscription past its own flow's last day counts nowhere, though the default
 flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
+
+### ⚠️ A restricted session is refused everywhere unless the handler says otherwise
+
+A session from a login code (`/code/<code>`) is `restricted` until it confirmed an
+email address **itself** (`Session.emailConfirmedAt`; the account's
+`emailVerifiedAt` does not count: someone else may hold the same letter).
+`RestrictedSessionGuard` refuses it on every handler that is not `@Public`,
+`@Permissions` ones included.
+
+- A handler the account setup needs gets `@AllowsRestrictedSession()`. The
+  list is pinned in `app.module.boot.spec.ts`; extending it hands the handler
+  to whoever holds a letter, so do it on purpose.
+- The guard does not look at `@Public` handlers. One that acts under the
+  signed-in reader's name never reads the session with `userSessionOf`. If a
+  guest may do the same (comment, rate, vote), use `unrestrictedUserSessionOf`:
+  a restricted session goes on as a guest. If there is no guest path
+  (subscribing without naming a user), use `fullUserSessionOf`, which refuses
+  with `SESSION_RESTRICTED`. The website shows that code untranslated.
+- The website never redeems a code or confirms an address on a plain GET: mail
+  scanners open every link. Both happen from the browser, on a click or in an
+  effect.
+
+---
+
+### ⚠️ Nobody grants or touches more than they hold
+
+`PermissionCeiling` (`libs/user/api`) refuses `createUser`/`updateUser` with a
+role whose permissions the caller lacks (`GRANTS_PERMISSIONS_NOT_HELD`), and
+`updateUser`, `resetPassword`, `deleteUser`, `resetUserTotp`,
+`updateUserRole`, `deleteUserRole` on an account or role holding more
+(`HOLDS_PERMISSIONS_NOT_HELD`); `createUserRole`/`updateUserRole` only with
+held permissions. Without it `CanCreateUser` makes itself admin. Only ids in
+`AllPermissions` count, so stale ids block nobody. The editor greys out roles
+it may not grant (`permissionsNotHeld`, `@wepublish/permissions`). A new
+mutation that hands out roles or changes accounts needs the same check.
+Pinned by `permission-ceiling.spec.ts` and
+`totp.resolver.permission-ceiling.spec.ts`.
